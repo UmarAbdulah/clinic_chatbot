@@ -52,7 +52,7 @@ export function parseId(id: string): ParsedId {
   const unknown: ParsedId = { type: "unknown" };
   switch (p[0]) {
     case "menu":
-      return p.length === 2 && ["book", "mine", "info", "staff"].includes(p[1]) ? { type: "menu", item: p[1] as any } : unknown;
+      return p.length === 2 && ["book", "mine", "info", "staff"].includes(p[1]) ? { type: "menu", item: p[1] as "book" | "mine" | "info" | "staff" } : unknown;
     case "pat":
       if (p[1] === "new" && p.length === 2) return { type: "newPatient" };
       return p.length === 2 && isUuid(p[1]) ? { type: "patient", patientId: p[1] } : unknown;
@@ -88,7 +88,7 @@ export function parseId(id: string): ParsedId {
       return unknown;
     case "rem":
       return p.length === 3 && ["confirm", "cancel", "resched"].includes(p[1]) && isUuid(p[2])
-        ? { type: "reminder", action: p[1] as any, id: p[2] }
+        ? { type: "reminder", action: p[1] as "confirm" | "cancel" | "resched", id: p[2] }
         : unknown;
     case "offer":
       return p.length === 3 && p[1] === "yes" && isUuid(p[2]) ? { type: "offerYes", offerId: p[2] } : unknown;

@@ -29,7 +29,7 @@ export async function getConversation(tx: Tx, clinicId: string, contactId: strin
 }
 
 export async function saveState(tx: Tx, id: string, state: BotState): Promise<void> {
-  await tx`update conversations set state = ${tx.json(state as any)}, updated_at = now() where id = ${id}`;
+  await tx`update conversations set state = ${JSON.stringify(state)}::jsonb, updated_at = now() where id = ${id}`;
 }
 
 export async function touchInbound(tx: Tx, id: string, now: Date): Promise<void> {

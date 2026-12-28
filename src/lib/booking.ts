@@ -89,8 +89,8 @@ export async function bookAppointment(
       returning id`);
     for (const h of hooks.onBooked) await h(tx, row.id, a.now);
     return { ok: true, appointmentId: row.id };
-  } catch (e: any) {
-    if (e?.code === "23505") return { ok: false, reason: "slot_taken" };
+  } catch (e) {
+    if ((e as { code?: string })?.code === "23505") return { ok: false, reason: "slot_taken" };
     throw e;
   }
 }
