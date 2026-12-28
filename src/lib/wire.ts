@@ -4,8 +4,12 @@
  */
 import { registerBookingHooks } from "./booking";
 import { scheduleReminders } from "./reminders";
+import { onSlotFreed } from "./waitlist";
 
 // Runs once per module instance (ES modules are evaluated once), so hooks are never registered twice.
-registerBookingHooks({ onBooked: async (tx, id, now) => void (await scheduleReminders(tx, id, now)) });
+registerBookingHooks({
+  onBooked: async (tx, id, now) => void (await scheduleReminders(tx, id, now)),
+  onSlotFreed,
+});
 
 export {};

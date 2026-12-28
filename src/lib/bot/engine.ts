@@ -11,6 +11,7 @@ import * as booking from "./flows/booking";
 import * as appts from "./flows/appointments";
 import * as info from "./flows/info";
 import { keyword } from "./flows/keywords";
+import * as wl from "./flows/waitlist";
 
 export type InboundCtx = {
   clinic: Clinic;
@@ -44,6 +45,8 @@ async function onReply(ctx: BotCtx, id: ParsedId): Promise<Outbound[]> {
     case "day": return booking.onDay(ctx, id.date);
     case "moreTimes": return booking.onMoreTimes(ctx, id.after);
     case "time": return booking.onTime(ctx, id.doctorId, id.at);
+    case "waitlistJoin": return wl.onJoinWaitlist(ctx);
+    case "offerYes": return wl.onOfferYes(ctx, id.offerId);
     case "back": return showMenu(ctx);
     default: return fallback(ctx);
   }

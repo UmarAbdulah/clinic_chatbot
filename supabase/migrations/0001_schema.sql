@@ -122,7 +122,8 @@ create table waitlist_entries (
   doctor_id uuid references doctors(id) on delete cascade,
   preferred_date date,
   status text not null default 'waiting' check (status in ('waiting', 'fulfilled', 'cancelled', 'expired')),
-  created_at timestamptz not null default now()
+  -- clock_timestamp so "first come, first served" order is exact even within one transaction
+  created_at timestamptz not null default clock_timestamp()
 );
 create index on waitlist_entries (clinic_id, status);
 
