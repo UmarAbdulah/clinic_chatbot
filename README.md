@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# FloeAI Clinic
 
-## Getting Started
+WhatsApp booking, reminders and smart waitlist for clinics (UK + South Africa). One Next.js app + Supabase.
 
-First, run the development server:
+- Design: `docs/specs/2026-12-28-clinic-automation-design.md`
+- Build plan: `docs/superpowers/plans/2026-12-28-clinic-automation.md`
+
+## Status
+
+Plan **Tasks 1–13 are done** (core engine): database + access rules, slot engine, booking, WhatsApp bot flows
+(family bookings, doctor paging/specialties, my appointments, cancel/reschedule, clinic info, reception handoff,
+STOP/START), reminders, smart waitlist, WhatsApp Cloud API + simulator channels, webhook
+(`/api/whatsapp/webhook`), scheduled job (`/api/cron/tick`), retention, patient export/delete.
+
+**Next: Task 14 onwards** — login, dashboard pages, simulator screen, admin panel, seed data, deploy guide.
+In Claude Code: *"Continue docs/superpowers/plans/2026-12-28-clinic-automation.md from Task 14."*
+
+## Run the tests
+
+Needs Node 22 and PostgreSQL 16 binaries (tests start a throwaway Postgres).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm test             # uses /usr/lib/postgresql/16/bin by default
+# other install location:   PG_BIN=/opt/homebrew/opt/postgresql@16/bin npm test
+# or an existing empty DB:  TEST_DATABASE_URL=postgres://... npm test
+npm run typecheck && npm run lint && npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Environment
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Copy `.env.example` to `.env.local` and fill it in. Migrations are in `supabase/migrations/` (run in order);
+`supabase/cron.sql` schedules the 5-minute job after deploy.
