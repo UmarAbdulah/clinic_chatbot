@@ -9,7 +9,7 @@ export type DoctorChoice = { id: string } | { any: true; specialty?: string };
 export type FreeSlot = { doctorId: string; at: Date };
 export type FreedSlot = { clinicId: string; doctorId: string; startsAt: Date };
 /** A message to send after the transaction commits (filled by waitlist offers). */
-export type PendingSend = { clinicId: string; contactId: string; out: unknown };
+export type PendingSend = { clinicId: string; contactId: string; out: unknown; offerId?: string };
 export type Source = "whatsapp" | "staff" | "waitlist" | "simulator";
 
 // ── Hooks: reminders and waitlist plug in here without circular imports ──
@@ -69,6 +69,11 @@ export async function bookAppointment(
   a: { clinicId: string; doctorId: string; patientId: string; startsAt: Date; source: Source; sendWhatsapp: boolean; now: Date },
 ): Promise<BookResult> {
   const clinic = await getClinic(tx, a.clinicId);
+  // Doctor and patient must belong to this clinic (and the patient must not be deleted).
+  const [own] = await tx`select
+    exists (select 1 from doctors where id = ${a.doctorId} and clinic_id = ${a.clinicId} and active) as doctor_ok,
+    exists (select 1 from patients where id = ${a.patientId} and clinic_id = ${a.clinicId} and not deleted) as patient_ok`;
+  if (!own.doctor_ok || !own.patient_ok) return { ok: false, reason: "not_available" };
   const avail = await getDoctorAvailabilityInput(tx, a.doctorId, a.now);
   // Check the slot exists on the grid, ignoring other bookings; those are caught below.
   const grid = getFreeSlots({

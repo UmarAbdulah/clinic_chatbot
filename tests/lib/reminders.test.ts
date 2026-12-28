@@ -117,12 +117,38 @@ describe("sending", () => {
     expect(await sendDueReminders(new Date("2027-01-07T09:00:00Z"), ch.channelFor)).toEqual({ sent: 0, skipped: 0 });
   });
 
-  it("marks a reminder failed when sending throws", async () => {
+  it("retries a failed send on later runs and gives up after 3 attempts", async () => {
     const w = await world();
     await book(w, new Date("2027-01-07T10:00:00Z"));
     const broken: Channel = { kind: "whatsapp", send: async () => { throw new Error("boom"); } };
-    await sendDueReminders(new Date("2027-01-06T10:01:00Z"), () => broken);
+    const due = new Date("2027-01-06T10:01:00Z");
+    await sendDueReminders(due, () => broken);
+    expect((await reminderRows()).map((r) => r.status)).toEqual(["pending", "pending"]);
+    await sendDueReminders(due, () => broken);
+    await sendDueReminders(due, () => broken);
     expect((await reminderRows()).map((r) => r.status)).toEqual(["failed", "pending"]);
+  });
+
+  it("one failed send doesn't undo another reminder that was sent", async () => {
+    const w = await world();
+    await book(w, new Date("2027-01-07T10:00:00Z"));
+    const other = await asService(async (tx) => {
+      const c = await makeContact(tx, w.clinic.id, { phone: "+447700900777" });
+      return makePatient(tx, c.id, { name: "Tom Reed" });
+    });
+    await book({ ...w, patient: other }, new Date("2027-01-07T10:15:00Z"));
+    const picky: Channel = {
+      kind: "simulator",
+      send: async (to) => { if (to === "+447700900777") throw new Error("boom"); return { messageId: `m${Math.random()}` }; },
+    };
+    const r = await sendDueReminders(new Date("2027-01-06T10:20:00Z"), () => picky);
+    expect(r.sent).toBe(1);
+    const rows = await asService((tx) => tx`select c.phone, r.status from reminders r
+      join appointments a on a.id = r.appointment_id join patients p on p.id = a.patient_id join contacts c on c.id = p.contact_id
+      where r.offset_minutes = 1440 order by c.phone`);
+    expect(rows.map((x) => [x.phone, x.status])).toEqual([["+447700900123", "sent"], ["+447700900777", "pending"]]);
+    const [{ n }] = await asService((tx) => tx`select count(*)::int n from messages where direction = 'out'`);
+    expect(n).toBe(1);
   });
 
   it("can force-send all pending reminders for a clinic's simulator contacts", async () => {

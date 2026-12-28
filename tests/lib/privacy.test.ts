@@ -89,3 +89,18 @@ describe("audit", () => {
     expect(log.action).toBe("view_patient");
   });
 });
+
+describe("review fixes: erasure on a shared phone", () => {
+  it("clears message text and bot memory even when family members remain", async () => {
+    const w = await world();
+    await asService(async (tx) => {
+      await makePatient(tx, w.contact.id, { name: "Ali Khan" });
+      await tx`insert into conversations (clinic_id, contact_id, state) values (${w.clinic.id}, ${w.contact.id}, '{"step":"ask_relation","pendingName":"Sara Khan"}')`;
+    });
+    await asService((tx) => deletePatient(tx, w.patient.id, w.user.id, NOW));
+    const msgs = await asService((tx) => tx`select body from messages`);
+    expect(msgs.every((m) => m.body === null)).toBe(true);
+    const [conv] = await asService((tx) => tx`select state from conversations`);
+    expect(conv.state).toEqual({ step: "idle" });
+  });
+});

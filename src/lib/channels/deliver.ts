@@ -76,6 +76,9 @@ export async function deliverPending(pending: PendingSend[]): Promise<{ sent: nu
         const [contact] = await tx`select id, phone, opted_out from contacts where id = ${p.contactId}`;
         if (!clinic || !contact || contact.opted_out) return;
         await deliver(tx, clinic, contact as { id: string; phone: string }, [p.out as Outbound], channelFor(clinic));
+        if (p.offerId) {
+          await tx`update slot_offer_recipients set sent_at = now() where offer_id = ${p.offerId} and contact_id = ${p.contactId}`;
+        }
         sent++;
       });
     } catch (e) {

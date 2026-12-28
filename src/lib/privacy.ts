@@ -46,11 +46,13 @@ export async function deletePatient(tx: Tx, patientId: string, actorUserId: stri
     and status in ('booked', 'confirmed') and starts_at > ${now}`;
   for (const a of future) pending.push(...(await cancelAppointment(tx, { appointmentId: a.id, by: "staff", now })).pending);
   await tx`update waitlist_entries set status = 'cancelled' where patient_id = ${patientId} and status = 'waiting'`;
+  // Chat text and the bot's memory can contain the patient's name, so clear them even on a shared family phone.
+  await tx`update messages set body = null where contact_id = ${p.contact_id}`;
+  await tx`update conversations set state = '{"step":"idle"}'::jsonb where contact_id = ${p.contact_id}`;
   const [{ others }] = await tx`select count(*)::int as others from patients where contact_id = ${p.contact_id} and not deleted`;
   if (others === 0) {
     await tx`update contacts set phone = ${"deleted:" + randomUUID()}, display_name = null,
       opted_out = true, opted_out_at = ${now}, wa_consent = false where id = ${p.contact_id}`;
-    await tx`update messages set body = null where contact_id = ${p.contact_id}`;
   }
   await audit(tx, { clinicId: p.clinic_id, userId: actorUserId, action: "delete_patient", target: patientId });
   // Offers must not go to the deleted patient's own number.

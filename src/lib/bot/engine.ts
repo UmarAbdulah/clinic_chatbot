@@ -85,7 +85,12 @@ export async function handleInboundWithPending(
   return { replies, pending: ctx.pending, contactId: contact.id };
 }
 
-/** STOP/START must work even while reception is handling the chat. */
+/**
+ * Some things must work even while reception is handling the chat: STOP/START, reminder buttons,
+ * cancelling, and claiming a waitlist slot (otherwise the patient silently loses it).
+ */
 function isAlwaysAllowed(msg: Inbound): boolean {
-  return msg.kind === "text" && ["stop", "unsubscribe", "start"].includes(msg.text.trim().toLowerCase());
+  if (msg.kind === "text") return ["stop", "unsubscribe", "start"].includes(msg.text.trim().toLowerCase());
+  const t = parseId(msg.id).type;
+  return t === "reminder" || t === "offerYes" || t === "apptCancel";
 }

@@ -19,6 +19,7 @@ async function owned(ctx: BotCtx, id: string): Promise<OwnedAppt | null> {
 
 const isActive = (a: OwnedAppt) => a.status === "booked" || a.status === "confirmed";
 const alreadyCancelled = (): Outbound => text("This appointment is already cancelled.");
+const alreadyPassed = (): Outbound => text("This appointment has already passed.");
 
 export async function myAppointments(ctx: BotCtx): Promise<Outbound[]> {
   const rows = await ctx.tx<OwnedAppt[]>`
@@ -57,6 +58,7 @@ export async function showAppointment(ctx: BotCtx, id: string): Promise<Outbound
 export async function cancel(ctx: BotCtx, id: string): Promise<Outbound[]> {
   const a = await owned(ctx, id);
   if (!a) return fallback(ctx);
+  if (a.starts_at <= ctx.now) return [alreadyPassed()];
   const r = await cancelAppointment(ctx.tx, { appointmentId: a.id, by: "patient", now: ctx.now });
   if (!r.cancelled) return [alreadyCancelled()];
   ctx.pending.push(...r.pending);
@@ -67,6 +69,7 @@ export async function reschedule(ctx: BotCtx, id: string): Promise<Outbound[]> {
   const a = await owned(ctx, id);
   if (!a) return fallback(ctx);
   if (!isActive(a)) return [alreadyCancelled()];
+  if (a.starts_at <= ctx.now) return [alreadyPassed()];
   ctx.state = { step: "idle", patientId: a.patient_id, doctor: { id: a.doctor_id }, reschedulingId: a.id };
   return dayStep(ctx, `Let's move ${a.patient}'s appointment with ${a.doctor}.`);
 }

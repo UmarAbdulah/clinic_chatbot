@@ -142,3 +142,23 @@ describe("opt out", () => {
     expect((await asService((tx) => tx`select opted_out from contacts where phone = ${PHONE}`))[0].opted_out).toBe(true);
   });
 });
+
+describe("review fixes", () => {
+  it("won't cancel or reschedule an appointment that has already passed", async () => {
+    const w = await world();
+    const later = () => new Date("2027-01-06T09:00:00Z");
+    const c = chat(w.clinic.id, PHONE, { now: later });
+    expect(bodies(await c.tap(`rem:cancel:${w.apptId}`))).toContain("This appointment has already passed.");
+    expect(bodies(await c.tap(`appt:resched:${w.apptId}`))).toContain("This appointment has already passed.");
+    expect(await status(w.apptId)).toBe("booked");
+  });
+
+  it("still handles reminder buttons while reception has the chat", async () => {
+    const w = await world();
+    const c = chat(w.clinic.id, PHONE);
+    await c.tap("menu:staff");
+    expect(bodies(await c.tap(`rem:confirm:${w.apptId}`))).toContain("Thanks, see you");
+    expect(bodies(await c.tap(`appt:cancel:${w.apptId}`))).toContain("Cancelled.");
+    expect(await c.send("hello?")).toEqual([]);
+  });
+});

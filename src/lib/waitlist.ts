@@ -55,8 +55,9 @@ export async function createOfferForSlot(
   const [offer] = await tx`insert into slot_offers (clinic_id, doctor_id, starts_at)
     values (${slot.clinicId}, ${slot.doctorId}, ${slot.startsAt}) returning id`;
   for (const m of matches) {
-    await tx`insert into slot_offer_recipients (clinic_id, offer_id, waitlist_entry_id, contact_id, sent_at)
-      values (${slot.clinicId}, ${offer.id}, ${m.entry_id}, ${m.contact_id}, ${now})`;
+    // sent_at is filled in by deliverPending once the message has actually gone out.
+    await tx`insert into slot_offer_recipients (clinic_id, offer_id, waitlist_entry_id, contact_id)
+      values (${slot.clinicId}, ${offer.id}, ${m.entry_id}, ${m.contact_id})`;
   }
   return { offerId: offer.id, recipients: matches.map((m) => ({ contactId: m.contact_id, waitlistEntryId: m.entry_id })) };
 }
@@ -67,7 +68,7 @@ export async function onSlotFreed(tx: Tx, slot: FreedSlot, now: Date): Promise<P
   if (!offer) return [];
   const [info] = await tx`select d.name, c.timezone from doctors d join clinics c on c.id = d.clinic_id where d.id = ${slot.doctorId}`;
   const out = offerMessage(offer.offerId, info.name, slot.startsAt, info.timezone);
-  return offer.recipients.map((r) => ({ clinicId: slot.clinicId, contactId: r.contactId, out }));
+  return offer.recipients.map((r) => ({ clinicId: slot.clinicId, contactId: r.contactId, out, offerId: offer.offerId }));
 }
 
 export type ClaimResult =
@@ -96,8 +97,14 @@ export async function claimOfferTx(tx: Tx, offerId: string, contactId: string, n
     return { status: "expired" };
   }
 
-  const [entry] = await tx`select w.patient_id, p.name from waitlist_entries w join patients p on p.id = w.patient_id
-    where w.id = ${rcp.waitlist_entry_id}`;
+  // The waiter must still be waiting, not deleted, and not opted out (offers can be tapped hours later).
+  const [entry] = await tx`select w.patient_id, p.name from waitlist_entries w
+    join patients p on p.id = w.patient_id join contacts c on c.id = p.contact_id
+    where w.id = ${rcp.waitlist_entry_id} and w.status = 'waiting' and not p.deleted and not c.opted_out`;
+  if (!entry) {
+    await tx`update slot_offer_recipients set response = 'late' where id = ${rcp.id}`;
+    return { status: "expired" };
+  }
   const booked = await bookAppointment(tx, {
     clinicId: offer.clinic_id, doctorId: offer.doctor_id, patientId: entry.patient_id, startsAt: offer.starts_at,
     source: "waitlist", sendWhatsapp: true, now,

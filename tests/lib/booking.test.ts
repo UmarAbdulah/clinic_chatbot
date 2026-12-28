@@ -144,3 +144,17 @@ describe("freeSlotsFor", () => {
     expect(new Set(slots.map((s) => s.doctorId))).toEqual(new Set([w.doctor2.id]));
   });
 });
+
+describe("review fixes: clinic boundaries", () => {
+  it("refuses to book another clinic's doctor or patient", async () => {
+    const w = await world();
+    const other = await asService(async (tx) => {
+      const c2 = await makeClinic(tx);
+      const d2 = await makeDoctor(tx, c2.id);
+      const p2 = await makePatient(tx, (await makeContact(tx, c2.id)).id);
+      return { d2, p2 };
+    });
+    expect(await book(w, { doctorId: other.d2.id })).toEqual({ ok: false, reason: "not_available" });
+    expect(await book(w, { patientId: other.p2.id })).toEqual({ ok: false, reason: "not_available" });
+  });
+});

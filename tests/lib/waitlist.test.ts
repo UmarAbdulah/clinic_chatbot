@@ -158,3 +158,55 @@ describe("specialty waitlist", () => {
     expect((await cancel(w)).pending.map((p) => p.contactId)).not.toContain(waiter.id);
   });
 });
+
+describe("review fixes: offers", () => {
+  it("a waiter can't claim two offers with one waitlist entry", async () => {
+    const w = await world(1);
+    await cancel(w);
+    // a second slot frees up the same day
+    const second = await asService(async (tx) => {
+      const owner2 = await makePatient(tx, (await makeContact(tx, w.clinic.id)).id, { name: "Owner2" });
+      const r = await bookAppointment(tx, { clinicId: w.clinic.id, doctorId: w.doctor.id, patientId: owner2.id,
+        startsAt: new Date("2027-01-05T11:00:00Z"), source: "whatsapp", sendWhatsapp: true, now: NOW });
+      if (!r.ok) throw new Error("setup");
+      return r.appointmentId;
+    });
+    await asService((tx) => cancelAppointment(tx, { appointmentId: second, by: "patient", now: NOW }));
+    const os = await asService((tx) => tx`select id from slot_offers order by starts_at`);
+    expect(os).toHaveLength(2);
+    expect((await claimOffer(os[0].id, w.waiting[0].contact.id, NOW)).status).toBe("booked");
+    expect((await claimOffer(os[1].id, w.waiting[0].contact.id, NOW)).status).toBe("expired");
+    const [{ n }] = await asService((tx) => tx`select count(*)::int n from appointments where source = 'waitlist'`);
+    expect(n).toBe(1);
+  });
+
+  it("a deleted patient's old offer can't be claimed", async () => {
+    const w = await world(1);
+    await cancel(w);
+    const [o] = await offers();
+    await asService(async (tx) => {
+      await makePatient(tx, w.waiting[0].contact.id, { name: "Sibling" }); // keeps the contact alive
+      await tx`update patients set deleted = true where id = ${w.waiting[0].patient.id}`;
+    });
+    expect((await claimOffer(o.id, w.waiting[0].contact.id, NOW)).status).toBe("expired");
+  });
+
+  it("an opted-out waiter's old offer can't be claimed", async () => {
+    const w = await world(1);
+    await cancel(w);
+    const [o] = await offers();
+    await asService((tx) => tx`update contacts set opted_out = true where id = ${w.waiting[0].contact.id}`);
+    expect((await claimOffer(o.id, w.waiting[0].contact.id, NOW)).status).toBe("expired");
+  });
+
+  it("records an offer as sent only after it was actually delivered", async () => {
+    const w = await world(1);
+    const { pending } = await cancel(w);
+    const before = await asService((tx) => tx`select sent_at from slot_offer_recipients`);
+    expect(before[0].sent_at).toBeNull();
+    const { deliverPending } = await import("@/lib/channels/deliver");
+    await deliverPending(pending); // simulator clinic
+    const after = await asService((tx) => tx`select sent_at from slot_offer_recipients`);
+    expect(after[0].sent_at).not.toBeNull();
+  });
+});
