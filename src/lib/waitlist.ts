@@ -6,14 +6,16 @@ import { formatSlotParts, localDate } from "./time";
 
 export async function joinWaitlist(
   tx: Tx,
-  e: { clinicId: string; patientId: string; doctorId: string | null; preferredDate: string | null },
+  e: { clinicId: string; patientId: string; doctorId: string | null; preferredDate: string | null; specialty?: string | null },
 ): Promise<string> {
+  const specialty = e.doctorId ? null : (e.specialty ?? null);
   const [existing] = await tx`select id from waitlist_entries
     where patient_id = ${e.patientId} and status = 'waiting'
-      and doctor_id is not distinct from ${e.doctorId}::uuid and preferred_date is not distinct from ${e.preferredDate}::date`;
+      and doctor_id is not distinct from ${e.doctorId}::uuid and preferred_date is not distinct from ${e.preferredDate}::date
+      and specialty is not distinct from ${specialty}::text`;
   if (existing) return existing.id;
-  const [row] = await tx`insert into waitlist_entries (clinic_id, patient_id, doctor_id, preferred_date)
-    values (${e.clinicId}, ${e.patientId}, ${e.doctorId}, ${e.preferredDate}) returning id`;
+  const [row] = await tx`insert into waitlist_entries (clinic_id, patient_id, doctor_id, preferred_date, specialty)
+    values (${e.clinicId}, ${e.patientId}, ${e.doctorId}, ${e.preferredDate}, ${specialty}) returning id`;
   return row.id;
 }
 
@@ -41,8 +43,9 @@ export async function createOfferForSlot(
       from waitlist_entries w
       join patients p on p.id = w.patient_id
       join contacts c on c.id = p.contact_id
+      join doctors d on d.id = ${slot.doctorId}
       where w.clinic_id = ${slot.clinicId} and w.status = 'waiting'
-        and (w.doctor_id is null or w.doctor_id = ${slot.doctorId})
+        and (w.doctor_id = ${slot.doctorId} or (w.doctor_id is null and (w.specialty is null or w.specialty = d.specialty)))
         and (w.preferred_date is null or w.preferred_date = ${date}::date)
         and not p.deleted and c.wa_consent and not c.opted_out
       order by c.id, w.created_at, w.id

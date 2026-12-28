@@ -144,3 +144,17 @@ describe("in the chat", () => {
     expect(bodies(again)).toBe("You're already booked for this time.");
   });
 });
+
+describe("specialty waitlist", () => {
+  it("only offers 'Any Dentist' waiters slots with a dentist", async () => {
+    const w = await world(0);
+    const waiter = await asService(async (tx) => {
+      const contact = await makeContact(tx, w.clinic.id, { phone: "+447700900400" });
+      const patient = await makePatient(tx, contact.id, { name: "Wants Dentist" });
+      await joinWaitlist(tx, { clinicId: w.clinic.id, patientId: patient.id, doctorId: null, preferredDate: null, specialty: "Dentist" });
+      return contact;
+    });
+    // the freed slot belongs to a GP
+    expect((await cancel(w)).pending.map((p) => p.contactId)).not.toContain(waiter.id);
+  });
+});

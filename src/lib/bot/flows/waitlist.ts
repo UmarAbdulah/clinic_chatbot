@@ -12,6 +12,7 @@ export async function onJoinWaitlist(ctx: BotCtx): Promise<Outbound[]> {
     clinicId: ctx.clinic.id,
     patientId,
     doctorId: "id" in doctor ? doctor.id : null,
+    specialty: "any" in doctor ? (doctor.specialty ?? null) : null,
     preferredDate: ctx.state.date ?? null,
   });
   ctx.state = { step: "idle" };

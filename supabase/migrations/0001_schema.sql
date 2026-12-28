@@ -120,6 +120,7 @@ create table waitlist_entries (
   clinic_id uuid not null references clinics(id) on delete cascade,
   patient_id uuid not null references patients(id) on delete cascade,
   doctor_id uuid references doctors(id) on delete cascade,
+  specialty text, -- set for "Any <specialty>" waiters (doctor_id null)
   preferred_date date,
   status text not null default 'waiting' check (status in ('waiting', 'fulfilled', 'cancelled', 'expired')),
   -- clock_timestamp so "first come, first served" order is exact even within one transaction
