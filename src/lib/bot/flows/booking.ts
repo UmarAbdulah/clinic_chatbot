@@ -1,4 +1,6 @@
-import { bookAppointment, daysWithSlotsFor, freeSlotsFor, rescheduleAppointment, type DoctorChoice, type FreeSlot } from "../../booking";
+import {
+  bookAppointment, daysWithSlotsFor, freeSlotsFor, rescheduleAppointment, type DoctorChoice, type FreeSlot, type PendingSend,
+} from "../../booking";
 import { createPatient, getPatientForContact, listPatients } from "../../repo/contacts";
 import { getDoctor, listActiveDoctors, type Doctor } from "../../repo/doctors";
 import { formatDay, formatSlot, formatSlotParts, localDate } from "../../time";
@@ -216,7 +218,8 @@ export async function onTime(ctx: BotCtx, doctorId: string, at: Date): Promise<O
     if (slots.length === 0) return dayStep(ctx, "Sorry, that time was just taken.");
     return [text("Sorry, that time was just taken."), await timeList(ctx, date, slots)];
   }
-  if ("pending" in result) ctx.pending.push(...result.pending);
+  const extra = (result as { pending?: PendingSend[] }).pending;
+  if (extra) ctx.pending.push(...extra);
   const verb = ctx.state.reschedulingId ? "Moved" : "Booked";
   ctx.state = { step: "idle" };
   return [bookedMessage(ctx, verb, patient.name, doctor.name, at, result.appointmentId)];
