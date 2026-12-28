@@ -44,7 +44,7 @@ async function onReply(ctx: BotCtx, id: ParsedId): Promise<Outbound[]> {
     case "specialtyPage": return booking.specialtyStep(ctx, id.page);
     case "day": return booking.onDay(ctx, id.date);
     case "moreTimes": return booking.onMoreTimes(ctx, id.after);
-    case "time": return booking.onTime(ctx, id.doctorId, id.at);
+    case "time": return booking.onTime(ctx, id.doctorId, id.at, !!id.resched);
     case "waitlistJoin": return wl.onJoinWaitlist(ctx);
     case "offerYes": return wl.onOfferYes(ctx, id.offerId);
     case "back": return showMenu(ctx);

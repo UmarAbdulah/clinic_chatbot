@@ -183,7 +183,7 @@ async function timeList(ctx: BotCtx, date: string, slots: FreeSlot[]): Promise<O
   const names = new Map<string, string>();
   if (showDoctor) for (const d of await listActiveDoctors(ctx.tx, ctx.clinic.id)) names.set(d.id, d.name);
   const rows: Row[] = shown.map((s) => ({
-    id: makeId({ type: "time", doctorId: s.doctorId, at: s.at }),
+    id: makeId({ type: "time", doctorId: s.doctorId, at: s.at, ...(ctx.state.reschedulingId ? { resched: true as const } : {}) }),
     title: formatSlotParts(s.at, ctx.clinic.timezone).time,
     ...(showDoctor && names.get(s.doctorId) ? { description: names.get(s.doctorId) } : {}),
   }));
@@ -196,9 +196,11 @@ function matchesChoice(choice: DoctorChoice, doctor: Doctor): boolean {
   return !choice.specialty || doctor.specialty === choice.specialty;
 }
 
-export async function onTime(ctx: BotCtx, doctorId: string, at: Date): Promise<Outbound[]> {
+export async function onTime(ctx: BotCtx, doctorId: string, at: Date, resched = false): Promise<Outbound[]> {
   const { patientId, doctor: choice } = ctx.state;
   if (!patientId || !choice) return startBooking(ctx);
+  // A time button from a different flow (booking vs reschedule) is from an old list: don't act on it.
+  if (!!ctx.state.reschedulingId !== resched) return dayStep(ctx, "That list is out of date — here are the latest days.");
   const doctor = await getDoctor(ctx.tx, doctorId);
   if (!doctor || doctor.clinic_id !== ctx.clinic.id || !doctor.active || !matchesChoice(choice, doctor)) return dayStep(ctx);
   const patient = await getPatientForContact(ctx.tx, ctx.contact.id, patientId);
@@ -212,11 +214,15 @@ export async function onTime(ctx: BotCtx, doctorId: string, at: Date): Promise<O
       });
 
   if (!result.ok) {
+    const sorry =
+      result.reason === "past" ? "Sorry, that time has already passed."
+      : result.reason === "slot_taken" ? "Sorry, that time was just taken."
+      : "Sorry, that time isn't available any more.";
     const date = localDate(at, ctx.clinic.timezone);
     ctx.state.date = date;
     const slots = await freeSlotsFor(ctx.tx, ctx.clinic, choice, date, ctx.now);
-    if (slots.length === 0) return dayStep(ctx, "Sorry, that time was just taken.");
-    return [text("Sorry, that time was just taken."), await timeList(ctx, date, slots)];
+    if (slots.length === 0) return dayStep(ctx, sorry);
+    return [text(sorry), await timeList(ctx, date, slots)];
   }
   const extra = (result as { pending?: PendingSend[] }).pending;
   if (extra) ctx.pending.push(...extra);

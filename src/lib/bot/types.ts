@@ -25,7 +25,7 @@ export type ParsedId =
   | { type: "specialty"; specialty: string }
   | { type: "specialtyPage"; page: number }
   | { type: "day"; date: string }
-  | { type: "time"; doctorId: string; at: Date }
+  | { type: "time"; doctorId: string; at: Date; resched?: true }
   | { type: "moreTimes"; after: Date }
   | { type: "waitlistJoin" }
   | { type: "appt"; id: string }
@@ -76,7 +76,11 @@ export function parseId(id: string): ParsedId {
     case "day":
       return p.length === 2 && isDate(p[1]) ? { type: "day", date: p[1] } : unknown;
     case "time":
-      return p.length === 3 && isUuid(p[1]) && isEpoch(p[2]) ? { type: "time", doctorId: p[1], at: new Date(Number(p[2])) } : unknown;
+      if (p.length === 3 && isUuid(p[1]) && isEpoch(p[2])) return { type: "time", doctorId: p[1], at: new Date(Number(p[2])) };
+      if (p.length === 4 && p[3] === "r" && isUuid(p[1]) && isEpoch(p[2])) {
+        return { type: "time", doctorId: p[1], at: new Date(Number(p[2])), resched: true };
+      }
+      return unknown;
     case "more":
       return p.length === 2 && isEpoch(p[1]) ? { type: "moreTimes", after: new Date(Number(p[1])) } : unknown;
     case "wl":
@@ -112,7 +116,7 @@ export function makeId(p: ParsedId): string {
     case "specialty": return `spec:${encodeURIComponent(p.specialty)}`;
     case "specialtyPage": return `specpage:${p.page}`;
     case "day": return `day:${p.date}`;
-    case "time": return `time:${p.doctorId}:${p.at.getTime()}`;
+    case "time": return `time:${p.doctorId}:${p.at.getTime()}${p.resched ? ":r" : ""}`;
     case "moreTimes": return `more:${p.after.getTime()}`;
     case "waitlistJoin": return "wl:join";
     case "appt": return `appt:${p.id}`;

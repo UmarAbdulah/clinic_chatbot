@@ -46,7 +46,7 @@ describe("bookAppointment", () => {
 
   it("refuses a slot in the past", async () => {
     const w = await world();
-    expect(await book(w, { startsAt: new Date("2027-01-04T07:00:00Z") })).toEqual({ ok: false, reason: "not_available" });
+    expect(await book(w, { startsAt: new Date("2027-01-04T07:00:00Z") })).toEqual({ ok: false, reason: "past" });
   });
 
   it("refuses a slot during time off", async () => {

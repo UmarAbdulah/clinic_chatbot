@@ -26,6 +26,13 @@ export function registerBookingHooks(h: {
   if (h.onBooked) hooks.onBooked.push(h.onBooked);
   if (h.onSlotFreed) hooks.onSlotFreed.push(h.onSlotFreed);
 }
+// Reminders and the waitlist register their hooks in ./wire. Load it on first use so no caller can forget it.
+let wiring: Promise<unknown> | null = null;
+async function ensureWired() {
+  wiring ??= import("./wire");
+  await wiring;
+}
+
 export function clearBookingHooks() {
   hooks.onBooked = [];
   hooks.onSlotFreed = [];
@@ -61,13 +68,14 @@ export async function daysWithSlotsFor(tx: Tx, clinic: Clinic, choice: DoctorCho
 }
 
 // ── Booking ──
-export type BookFailure = { ok: false; reason: "slot_taken" | "not_available" };
+export type BookFailure = { ok: false; reason: "slot_taken" | "not_available" | "past" };
 export type BookResult = { ok: true; appointmentId: string } | BookFailure;
 
 export async function bookAppointment(
   tx: Tx,
   a: { clinicId: string; doctorId: string; patientId: string; startsAt: Date; source: Source; sendWhatsapp: boolean; now: Date },
 ): Promise<BookResult> {
+  await ensureWired();
   const clinic = await getClinic(tx, a.clinicId);
   // Doctor and patient must belong to this clinic (and the patient must not be deleted).
   const [own] = await tx`select
@@ -80,7 +88,11 @@ export async function bookAppointment(
     ...avail, booked: [], date: localDate(a.startsAt, clinic.timezone), tz: clinic.timezone,
     now: a.now, horizonDays: clinic.booking_horizon_days,
   });
-  if (!grid.some((g) => g.getTime() === a.startsAt.getTime())) return { ok: false, reason: "not_available" };
+  if (!grid.some((g) => g.getTime() === a.startsAt.getTime())) {
+    // Slots within 15 minutes of now are no longer bookable either.
+    const past = a.startsAt.getTime() < a.now.getTime() + 15 * 60_000;
+    return { ok: false, reason: past ? "past" : "not_available" };
+  }
 
   const len = avail.slotMinutes * 60_000;
   if (avail.booked.some((b) => a.startsAt.getTime() < b.getTime() + len && a.startsAt.getTime() + len > b.getTime())) {
@@ -104,6 +116,7 @@ export async function cancelAppointment(
   tx: Tx,
   a: { appointmentId: string; by: "patient" | "staff"; now: Date },
 ): Promise<{ cancelled: boolean; pending: PendingSend[] }> {
+  await ensureWired();
   const [row] = await tx`update appointments set status = 'cancelled', cancelled_at = ${a.now}, cancelled_by = ${a.by}
     where id = ${a.appointmentId} and status in ('booked', 'confirmed')
     returning clinic_id, doctor_id, starts_at`;

@@ -150,7 +150,7 @@ describe("stale taps (Review Focus 2)", () => {
     const times = lastList(await c.tap("day:2027-01-04"));
     now = new Date("2027-01-04T18:00:00Z");
     const out = await c.tap(times.rows[0].id);
-    expect(bodies(out)).toContain("Sorry, that time was just taken.");
+    expect(bodies(out)).toContain("Sorry, that time has already passed.");
     expect(await asService((tx) => tx`select count(*)::int as n from appointments`)).toEqual([{ n: 0 }]);
   });
 
@@ -190,5 +190,37 @@ describe("big clinics", () => {
     for (const r of times.rows.filter((r) => r.id.startsWith("time:"))) {
       expect(dentists.has(r.id.split(":")[1])).toBe(true);
     }
+  });
+});
+
+describe("small fixes", () => {
+  it("says a past time has passed instead of 'just taken'", async () => {
+    const { clinic, docs } = await twoDoctors();
+    let now = NOW;
+    const c = chat(clinic.id, undefined, { now: () => now });
+    await c.tap("menu:book");
+    await c.send("Sara Khan");
+    await c.tap(`doc:${docs[0].id}`);
+    const times = lastList(await c.tap("day:2027-01-04"));
+    now = new Date("2027-01-04T18:00:00Z");
+    const out = await c.tap(times.rows[0].id);
+    expect(bodies(out)).toContain("Sorry, that time has already passed.");
+    expect(bodies(out)).not.toContain("just taken");
+  });
+
+  it("an old booking-list time tapped during a reschedule doesn't move the appointment", async () => {
+    const { clinic, docs } = await twoDoctors();
+    const c = chat(clinic.id);
+    await c.tap("menu:book");
+    await c.send("Sara Khan");
+    await c.tap(`doc:${docs[0].id}`);
+    const firstTimes = lastList(await c.tap("day:2027-01-05"));
+    const booked = await c.tap(firstTimes.rows[0].id);
+    const reschedId = lastButtons(booked).buttons[1].id; // appt:resched:<id>
+    await c.tap(reschedId); // reschedule now in progress
+    const out = await c.tap(firstTimes.rows[3].id); // stale tap from the original booking list
+    expect(bodies(out)).toContain("That list is out of date");
+    const rows = await asService((tx) => tx`select status from appointments`);
+    expect(rows.map((r) => r.status)).toEqual(["booked"]);
   });
 });
