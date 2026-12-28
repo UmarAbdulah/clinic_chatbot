@@ -1,29 +1,26 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { REMEMBER_COOKIE } from "@/lib/session-cookies";
 import { createClient } from "@/lib/supabase/server";
 
-export type LoginState = { error?: string; sent?: boolean };
+export type LoginState = { error?: string };
 
 export async function signIn(_prev: LoginState, form: FormData): Promise<LoginState> {
   const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
   if (!email) return { error: "Enter your email address" };
-  const supabase = await createClient();
+  if (!password) return { error: "Enter your password" };
 
-  if (form.get("method") === "link") {
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { shouldCreateUser: false, emailRedirectTo: `${process.env.APP_URL ?? ""}/auth/callback` },
-    });
-    // Same answer whether or not the address has an account.
-    if (error && error.status !== 422 && error.status !== 400) return { error: "Could not send the link. Try again in a minute." };
-    return { sent: true };
-  }
-
-  if (!password) return { error: "Enter your password, or use the email link" };
+  const remember = form.get("remember") === "on";
+  const supabase = await createClient({ remember });
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: "Email or password is not right" };
+  // src/proxy.ts reads this when it refreshes the session.
+  const store = await cookies();
+  if (remember) store.delete(REMEMBER_COOKIE);
+  else store.set(REMEMBER_COOKIE, "0", { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" });
   redirect("/");
 }
 

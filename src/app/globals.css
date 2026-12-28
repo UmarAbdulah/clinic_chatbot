@@ -128,3 +128,27 @@
     @apply font-sans;
   }
 }
+
+/* Sign-in screen: navy type with a muted teal accent, scoped so the dashboard is unchanged. */
+.auth-theme {
+  --background: #ffffff;
+  --foreground: #0b1f33;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --popover-foreground: #0b1f33;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --muted: #f6f8f9;
+  --muted-foreground: #526173;
+  --accent: #f0fdfa;
+  --accent-foreground: #0b1f33;
+  --border: #e3e8ee;
+  --input: #b6c0cc;
+  --ring: #0f766e;
+  --destructive: #b42318;
+}
+
+/* One dash period (see the sign-in heart line), so the loop has no jump. */
+@keyframes heartline {
+  to { stroke-dashoffset: -0.5; }
+}

@@ -10,8 +10,8 @@ async function pickFirst(page: Page, list: string) {
 test("a patient books in the simulator and reception sees it", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill("owner@sunrise.test");
-  await page.getByLabel("Password").fill("demo1234");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Password", { exact: true }).fill("demo1234");
+  await page.getByRole("button", { name: "Sign in to your account" }).click();
   await page.waitForURL(/\/c\/sunrise$/);
 
   await page.getByRole("link", { name: "Simulator" }).click();

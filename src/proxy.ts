@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { REMEMBER_COOKIE, sessionCookieOptions } from "./lib/session-cookies";
 
 /** Keeps the login session fresh. Access checks happen where data is read (lib/auth.ts), not here. */
 export async function proxy(request: NextRequest) {
@@ -11,9 +12,10 @@ export async function proxy(request: NextRequest) {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (list) => {
+        const keep = request.cookies.get(REMEMBER_COOKIE)?.value !== "0";
         for (const c of list) request.cookies.set(c.name, c.value);
         response = NextResponse.next({ request });
-        for (const c of list) response.cookies.set(c.name, c.value, c.options);
+        for (const c of list) response.cookies.set(c.name, c.value, sessionCookieOptions(c.options, keep));
       },
     },
   });
