@@ -8,8 +8,10 @@ let n = 0;
 const uniq = () => `${Date.now().toString(36)}${(n++).toString(36)}`;
 
 type Row = Record<string, any>;
+// Rows come back from raw SQL; tests read fields freely.
+type AnyRow = any;
 
-async function insert(tx: Tx, table: string, values: Row): Promise<Row> {
+async function insert(tx: Tx, table: string, values: Row): Promise<AnyRow> {
   const [row] = await tx`insert into ${tx(table)} ${tx(values)} returning *`;
   return row;
 }
