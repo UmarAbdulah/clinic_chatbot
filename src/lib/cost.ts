@@ -36,7 +36,7 @@ export async function monthlyUsage(tx: Tx, clinicId: string, month: string): Pro
   let usd = 0;
   for (const r of rows) {
     const category = r.category as Category;
-    if (!(category in byCategory) || r.billable === 0) continue;
+    if (!(category in byCategory) || (category !== "service" && r.billable === 0)) continue;
     // Meta may or may not already mark the free ones unbillable; never subtract the allowance twice.
     let chargeable = r.billable as number;
     if (category === "service") {

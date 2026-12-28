@@ -23,7 +23,8 @@ npm run dev:local -- --reset      # start again with fresh demo data
 | `staff@sunrise.test` | `demo1234` | Front-desk view |
 | `admin@floeai.dev` | `demo1234` | FloeAI admin panel |
 
-Open **Simulator** and type `hi`. Data is kept in `.local/`. Sign-in links and invitations are printed in the terminal.
+Open **Simulator** and type `hi`. To see a front-desk booking's confirmation there, say `hi` from that number first, then book it
+for the same number. Data is kept in `.local/`. Sign-in links and invitations are printed in the terminal.
 
 `dev:local` uses a small stand-in for Supabase Auth (`scripts/dev-local.mjs`). It is for your machine only and is not part of
 the deployed app.

@@ -1,11 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { asService } from "@/lib/db";
 import { searchPatients } from "@/lib/dashboard/patients";
+import { listConversations } from "@/lib/dashboard/conversations";
+import { daySchedule } from "@/lib/dashboard/schedule";
+import { getClinic } from "@/lib/repo/clinics";
 import { removeFromWaitlist } from "@/app/(clinic)/c/[slug]/waitlist/actions";
 import { deletePatientAction } from "@/app/(clinic)/c/[slug]/patients/actions";
 import { GET as exportRoute } from "@/app/(clinic)/c/[slug]/patients/[id]/export/route";
 import { loginAs } from "../auth-mock";
-import { resetDb, makeClinic, makeContact, makePatient, makeUser, makeMember } from "../factories";
+import { resetDb, makeClinic, makeDoctor, makeContact, makePatient, makeUser, makeMember } from "../factories";
 
 vi.mock("@/lib/supabase/server", () => import("../auth-mock"));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -84,6 +87,23 @@ describe("export and delete", () => {
     expect((await download(otherPatient.id)).status).toBe(404);
     const [p] = await q((tx) => tx`select deleted from patients where id = ${otherPatient.id}`);
     expect(p.deleted).toBe(false);
+  });
+});
+
+describe("after deleting everyone on a number", () => {
+  it("leaves no placeholder number in conversations or the day's schedule", async () => {
+    await q(async (tx) => {
+      await tx`delete from patients where contact_id = ${contact.id} and id <> ${sara.id}`;
+      await tx`insert into conversations (clinic_id, contact_id) values (${clinic.id}, ${contact.id})`;
+      await tx`insert into messages (clinic_id, contact_id, direction, channel, type, body) values (${clinic.id}, ${contact.id}, 'in', 'whatsapp', 'text', '{"kind":"text","text":"hi"}')`;
+      const d = await makeDoctor(tx, clinic.id);
+      await tx`insert into appointments (clinic_id, doctor_id, patient_id, starts_at, ends_at, source)
+        values (${clinic.id}, ${d.id}, ${sara.id}, '2020-01-06T10:00:00Z', '2020-01-06T10:15:00Z', 'staff')`;
+    });
+    await deletePatientAction("sunrise", sara.id);
+    expect(await q((tx) => listConversations(tx, clinic.id, false))).toHaveLength(0);
+    const [row]: any = await q(async (tx) => daySchedule(tx, await getClinic(tx, clinic.id), "2020-01-06"));
+    expect([row.patient, row.phone]).toEqual(["Deleted patient", ""]);
   });
 });
 

@@ -18,7 +18,8 @@ export type ScheduleRow = {
 /** A clinic's appointments on one local date, excluding cancelled ones. */
 export async function daySchedule(tx: Tx, clinic: Clinic, date: string): Promise<ScheduleRow[]> {
   return tx<ScheduleRow[]>`
-    select a.id, a.starts_at, a.status, a.doctor_id, d.name as doctor, p.id as patient_id, p.name as patient, c.phone
+    select a.id, a.starts_at, a.status, a.doctor_id, d.name as doctor, p.id as patient_id, p.name as patient,
+      case when c.phone like 'deleted:%' then '' else c.phone end as phone
     from appointments a
     join doctors d on d.id = a.doctor_id
     join patients p on p.id = a.patient_id

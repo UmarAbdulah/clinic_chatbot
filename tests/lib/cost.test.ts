@@ -65,4 +65,13 @@ describe("monthlyUsage", () => {
     });
     expect(u).toEqual({ byCategory: { service: 0, utility: 0, marketing: 0 }, freeServiceUsed: 0, estimatedUsd: 0 });
   });
+
+  it("still counts free replies that Meta marks unbillable", async () => {
+    const u = await asService(async (tx) => {
+      const { clinic, add } = await setup(tx, "GB");
+      await add(500, "service", { billable: false });
+      return monthlyUsage(tx, clinic.id, "2027-01");
+    });
+    expect(u).toEqual({ byCategory: { service: 500, utility: 0, marketing: 0 }, freeServiceUsed: 500, estimatedUsd: 0 });
+  });
 });

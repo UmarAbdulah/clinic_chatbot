@@ -18,7 +18,7 @@ export async function listConversations(tx: Tx, clinicId: string, onlyNeedsReply
     from conversations v
     join contacts c on c.id = v.contact_id
     join lateral (select max(created_at) as last_at from messages where contact_id = c.id) m on m.last_at is not null
-    where v.clinic_id = ${clinicId} and (not ${onlyNeedsReply} or v.needs_staff)
+    where v.clinic_id = ${clinicId} and c.phone not like 'deleted:%' and (not ${onlyNeedsReply} or v.needs_staff)
     order by m.last_at desc
     limit 100`;
 }

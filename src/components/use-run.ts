@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { toast } from "sonner";
 
 type Result = { ok: true; warning?: string } | { ok: false; error: string };
@@ -16,7 +17,8 @@ export function useRun() {
         if (r.warning) toast.warning(r.warning, { duration: 10000 });
         else toast.success(success);
         then?.();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e); // e.g. the redirect to the login page when a session has expired
         toast.error("Something went wrong. Please try again.");
       }
     });
