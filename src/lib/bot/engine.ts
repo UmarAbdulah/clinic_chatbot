@@ -7,6 +7,9 @@ import type { BotCtx } from "./context";
 import { parseId, type Inbound, type Outbound, type ParsedId } from "./types";
 import { fallback, showMenu } from "./flows/menu";
 import * as booking from "./flows/booking";
+import * as appts from "./flows/appointments";
+import * as info from "./flows/info";
+import { keyword } from "./flows/keywords";
 
 export type InboundCtx = {
   clinic: Clinic;
@@ -16,25 +19,20 @@ export type InboundCtx = {
   now: Date;
 };
 
-/** Extra reply handlers plugged in by later flows (appointments, waitlist). Return null to fall through. */
-type ReplyHandler = (ctx: BotCtx, id: ParsedId) => Promise<Outbound[] | null>;
-type TextHandler = (ctx: BotCtx, text: string) => Promise<Outbound[] | null>;
-const replyHandlers: ReplyHandler[] = [];
-const textHandlers: TextHandler[] = [];
-export const registerReplyHandler = (h: ReplyHandler) => void replyHandlers.push(h);
-export const registerTextHandler = (h: TextHandler) => void textHandlers.push(h);
-
-const GREETINGS = new Set(["hi", "hello", "hey", "menu", "hiya", "good morning", "good afternoon", "good evening"]);
-
 async function onReply(ctx: BotCtx, id: ParsedId): Promise<Outbound[]> {
-  for (const h of replyHandlers) {
-    const out = await h(ctx, id);
-    if (out) return out;
-  }
   switch (id.type) {
     case "menu":
       if (id.item === "book") return booking.startBooking(ctx);
-      return fallback(ctx);
+      if (id.item === "mine") return appts.myAppointments(ctx);
+      if (id.item === "info") return info.clinicInfo(ctx);
+      return info.talkToReception(ctx);
+    case "appt": return appts.showAppointment(ctx, id.id);
+    case "apptCancel": return appts.cancel(ctx, id.id);
+    case "apptResched": return appts.reschedule(ctx, id.id);
+    case "reminder":
+      if (id.action === "confirm") return appts.confirm(ctx, id.id);
+      if (id.action === "cancel") return appts.cancel(ctx, id.id);
+      return appts.reschedule(ctx, id.id);
     case "patient": return booking.onPatient(ctx, id.patientId);
     case "newPatient": return booking.onNewPatient(ctx);
     case "relation": return booking.onRelation(ctx, id.relation);
@@ -51,12 +49,8 @@ async function onReply(ctx: BotCtx, id: ParsedId): Promise<Outbound[]> {
 }
 
 async function onText(ctx: BotCtx, raw: string): Promise<Outbound[]> {
-  for (const h of textHandlers) {
-    const out = await h(ctx, raw);
-    if (out) return out;
-  }
-  const t = raw.trim().toLowerCase().replace(/[!.?]+$/, "");
-  if (GREETINGS.has(t)) return showMenu(ctx);
+  const kw = await keyword(ctx, raw);
+  if (kw) return kw;
   if (ctx.state.step === "ask_name" || ctx.state.step === "ask_other_name") return booking.onNameText(ctx, raw);
   return fallback(ctx);
 }
