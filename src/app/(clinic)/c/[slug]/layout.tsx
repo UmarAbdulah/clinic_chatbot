@@ -16,7 +16,7 @@ export default function ClinicLayout({ children, params }: LayoutProps<"/c/[slug
 
 async function Shell({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { clinic, user, isAdmin } = await requireClinicMember(slug);
+  const { clinic, user, isAdmin, role } = await requireClinicMember(slug);
   return (
     <div className="flex flex-1 flex-col md:flex-row">
       <aside className="flex flex-col gap-4 border-b p-4 md:w-56 md:border-r md:border-b-0">
@@ -24,7 +24,7 @@ async function Shell({ children, params }: { children: ReactNode; params: Promis
           <p className="font-semibold">{clinic.name}</p>
           {clinic.channel_mode === "simulator" && <Badge variant="secondary">Demo mode</Badge>}
         </div>
-        <Nav slug={slug} />
+        <Nav slug={slug} hide={role === "owner" ? [] : ["/settings"]} />
         <div className="mt-auto space-y-2 text-xs text-muted-foreground">
           {isAdmin && <Link href="/admin" className="block underline">FloeAI admin</Link>}
           <p className="truncate">{user.email}</p>
