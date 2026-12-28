@@ -5,22 +5,37 @@ import { channelFor, deliver, deliverPending, recordInbound } from "../channels/
 import { getClinicByPhoneNumberId } from "../repo/clinics";
 import { upsertContactOnInbound } from "../repo/contacts";
 import type { ParsedMessage, ParsedStatus } from "./parse";
+import type { Clinic } from "../repo/clinics";
+import type { Inbound, Outbound } from "../bot/types";
 
-/** One inbound WhatsApp message: dedupe, run the bot, then send replies and any queued offers. */
-export async function processMessage(m: ParsedMessage, now: Date): Promise<void> {
+/**
+ * One inbound message: dedupe, run the bot, then send replies and any queued offers.
+ * WhatsApp and the simulator both go through here, so the demo behaves like the real thing.
+ * Returns null if this message id was already handled.
+ */
+export async function processInbound(
+  clinic: Clinic,
+  m: { from: string; name?: string; waMessageId: string | null; inbound: Inbound },
+  now: Date,
+  channel: "whatsapp" | "simulator",
+): Promise<{ replies: Outbound[]; contactId: string } | null> {
   const handled = await asService(async (tx) => {
-    const clinic = await getClinicByPhoneNumberId(tx, m.phoneNumberId);
-    if (!clinic) return null;
-    const contact = await upsertContactOnInbound(tx, clinic.id, m.from, m.name, false, now);
-    if (!(await recordInbound(tx, clinic.id, contact.id, m.waMessageId, m.inbound, "whatsapp"))) return null;
-    const r = await handleInboundWithPending(tx, { clinic, phone: m.from, displayName: m.name, channel: "whatsapp", now }, m.inbound);
-    return { clinic, contact, ...r };
+    const contact = await upsertContactOnInbound(tx, clinic.id, m.from, m.name, channel === "simulator", now);
+    if (!(await recordInbound(tx, clinic.id, contact.id, m.waMessageId, m.inbound, channel))) return null;
+    const r = await handleInboundWithPending(tx, { clinic, phone: m.from, displayName: m.name, channel, now }, m.inbound);
+    return { contact, ...r };
   });
-  if (!handled) return;
+  if (!handled) return null;
   if (handled.replies.length) {
-    await asService((tx) => deliver(tx, handled.clinic, handled.contact, handled.replies, channelFor(handled.clinic)));
+    await asService((tx) => deliver(tx, clinic, handled.contact, handled.replies, channelFor(clinic)));
   }
   if (handled.pending.length) await deliverPending(handled.pending);
+  return { replies: handled.replies, contactId: handled.contactId };
+}
+
+export async function processMessage(m: ParsedMessage, now: Date): Promise<void> {
+  const clinic = await asService((tx) => getClinicByPhoneNumberId(tx, m.phoneNumberId));
+  if (clinic) await processInbound(clinic, m, now, "whatsapp");
 }
 
 const RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };

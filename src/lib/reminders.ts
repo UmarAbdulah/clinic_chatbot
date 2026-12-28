@@ -75,7 +75,9 @@ export async function sendDueReminders(
         select r.id from reminders r join contacts c on c.id = (
           select p.contact_id from appointments a join patients p on p.id = a.patient_id where a.id = r.appointment_id)
         where (${opts.clinicId ?? null}::uuid is null or r.clinic_id = ${opts.clinicId ?? null}::uuid)
-          and ((r.status = 'pending' and (r.send_at <= ${now} or (${force} and c.is_simulator)))
+          -- The simulator's "run now" button only ever touches demo numbers.
+          and (not ${force} or c.is_simulator)
+          and ((r.status = 'pending' and (r.send_at <= ${now} or ${force}))
             or (r.status = 'sending' and r.claimed_at < ${staleBefore}))
         order by r.send_at
         limit ${BATCH}

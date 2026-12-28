@@ -24,6 +24,8 @@ export async function upsertContactOnInbound(
     on conflict (clinic_id, phone) do update set
       display_name = coalesce(excluded.display_name, contacts.display_name),
       wa_consent = true,
+      -- A number that reaches us for real stops being a demo number.
+      is_simulator = contacts.is_simulator and excluded.is_simulator,
       wa_consent_source = coalesce(contacts.wa_consent_source, 'inbound_message'),
       wa_consent_at = coalesce(contacts.wa_consent_at, excluded.wa_consent_at)
     returning *`;

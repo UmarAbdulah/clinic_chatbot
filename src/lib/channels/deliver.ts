@@ -33,6 +33,9 @@ async function templateFor(tx: Tx, clinicId: string, purpose: TemplatePurpose): 
 export async function deliver(
   tx: Tx, clinic: Clinic, contact: { id: string; phone: string }, outs: Outbound[], channel: Channel,
 ): Promise<void> {
+  // Demo numbers never go out over WhatsApp, even once the clinic is live.
+  const [who] = await tx`select is_simulator from contacts where id = ${contact.id}`;
+  if (who?.is_simulator) channel = simulatorChannel;
   for (const out of outs) {
     let template: TemplateRef | undefined;
     if (out.kind === "template" && channel.kind === "whatsapp") {

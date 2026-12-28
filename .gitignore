@@ -43,3 +43,6 @@ next-env.d.ts
 # superpowers scratch
 /.superpowers/
 !.env.example
+
+# local demo database (npm run dev:local)
+/.local/
