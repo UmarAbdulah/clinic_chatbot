@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { requireClinicMember } from "@/lib/auth";
+import { needsReplyCount } from "@/lib/dashboard/conversations";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { asUser } from "@/lib/db";
 import { daySchedule, todayStats } from "@/lib/dashboard/schedule";
 import { listActiveDoctors } from "@/lib/repo/doctors";
@@ -15,14 +18,21 @@ export default async function TodayPage({ params }: PageProps<"/c/[slug]">) {
   const { user, clinic } = await requireClinicMember(slug);
   const now = new Date();
   const today = localDate(now, clinic.timezone);
-  const { stats, rows, doctors } = await asUser(user.id, async (tx) => ({
+  const { stats, rows, doctors, waiting } = await asUser(user.id, async (tx) => ({
     stats: await todayStats(tx, clinic, now),
     rows: await daySchedule(tx, clinic, today),
+    waiting: await needsReplyCount(tx, clinic.id),
     doctors: (await listActiveDoctors(tx, clinic.id)).map((d) => ({ id: d.id, name: d.name })),
   }));
 
   return (
     <div className="space-y-6">
+      <AutoRefresh seconds={30} />
+      {waiting > 0 && (
+        <Link href={`/c/${slug}/conversations?filter=needs-reply`} className="block rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">
+          {waiting === 1 ? "1 patient is waiting for a reply from reception →" : `${waiting} patients are waiting for a reply from reception →`}
+        </Link>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Today</h1>
