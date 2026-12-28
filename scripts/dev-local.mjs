@@ -4,6 +4,8 @@
 //   npm run dev:local              start (data is kept in .local/)
 //   npm run dev:local -- --reset   wipe the local data first
 //   npm run dev:local -- --prod    build and run the production server
+//
+// LOCAL_NAME=e2e (with PORT, LOCAL_PG_PORT, LOCAL_AUTH_PORT) runs a second, separate copy for tests.
 import { execFileSync, spawn } from "node:child_process";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
@@ -13,7 +15,8 @@ import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const LOCAL = path.join(ROOT, ".local");
+// Always inside .local/, so --reset can never delete anything else.
+const LOCAL = path.join(ROOT, ".local", path.basename(process.env.LOCAL_NAME || "main"));
 const DATA = path.join(LOCAL, "pg");
 const APP_PORT = Number(process.env.PORT ?? 3000);
 const PG_PORT = Number(process.env.LOCAL_PG_PORT ?? 54329);
