@@ -130,7 +130,7 @@ export async function cancelAppointment(
 
 export async function rescheduleAppointment(
   tx: Tx,
-  a: { appointmentId: string; newDoctorId: string; newStartsAt: Date; now: Date },
+  a: { appointmentId: string; newDoctorId: string; newStartsAt: Date; now: Date; by?: "patient" | "staff" },
 ): Promise<{ ok: true; appointmentId: string; pending: PendingSend[] } | BookFailure> {
   const [old] = await tx`select clinic_id, patient_id, source, send_whatsapp, status from appointments where id = ${a.appointmentId}`;
   if (!old || !["booked", "confirmed"].includes(old.status)) return { ok: false, reason: "not_available" };
@@ -139,7 +139,7 @@ export async function rescheduleAppointment(
     source: old.source, sendWhatsapp: old.send_whatsapp, now: a.now,
   });
   if (!booked.ok) return booked;
-  const { pending } = await cancelAppointment(tx, { appointmentId: a.appointmentId, by: "patient", now: a.now });
+  const { pending } = await cancelAppointment(tx, { appointmentId: a.appointmentId, by: a.by ?? "patient", now: a.now });
   return { ok: true, appointmentId: booked.appointmentId, pending };
 }
 
