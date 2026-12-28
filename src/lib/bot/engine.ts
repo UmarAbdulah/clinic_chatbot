@@ -1,3 +1,4 @@
+import "../wire";
 import type { Tx } from "../db";
 import type { Clinic } from "../repo/clinics";
 import type { PendingSend } from "../booking";
