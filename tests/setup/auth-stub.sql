@@ -20,7 +20,8 @@ language sql stable as $$
 $$;
 
 grant usage on schema auth to anon, authenticated, service_role;
-grant select on auth.users to authenticated, service_role;
+grant select on auth.users to authenticated;
+grant all on auth.users to service_role; -- tests create users directly; real Supabase Auth does this
 grant execute on function auth.uid() to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to authenticated, service_role;
