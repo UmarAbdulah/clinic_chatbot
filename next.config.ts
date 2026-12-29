@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
     instantInsights: { validationLevel: "manual-warning" },
   },
   turbopack: {
+    // A stray lockfile higher up the disk must not be mistaken for the project root.
+    root: import.meta.dirname,
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
