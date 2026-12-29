@@ -5,8 +5,7 @@ import { getClinicBySlug, type Clinic } from "./repo/clinics";
 import { createClient } from "./supabase/server";
 
 export type User = { id: string; email: string };
-export type Role = "owner" | "staff";
-export type Membership = { user: User; clinic: Clinic; role: Role; isAdmin: boolean };
+export type Membership = { user: User; clinic: Clinic; isAdmin: boolean };
 
 /** The logged-in user, verified with the auth server. */
 export const getUser = cache(async (): Promise<User | null> => {
@@ -28,15 +27,15 @@ export async function isPlatformAdmin(userId: string): Promise<boolean> {
   });
 }
 
-/** The clinic and this user's role in it; null if they have no access. FloeAI admins act as owners. */
+/** The clinic, if this user belongs to it (or is a FloeAI admin); null if they have no access. Everyone at a clinic has the same access. */
 export async function findMembership(user: User, slug: string): Promise<Membership | null> {
   return asUser(user.id, async (tx) => {
     const clinic = await getClinicBySlug(tx, slug); // RLS hides other clinics
     if (!clinic) return null;
-    const [m] = await tx`select role from clinic_members where clinic_id = ${clinic.id} and user_id = ${user.id}`;
+    const [m] = await tx`select 1 from clinic_members where clinic_id = ${clinic.id} and user_id = ${user.id}`;
     const [a] = await tx`select is_platform_admin() as ok`;
     if (!m && !a.ok) return null;
-    return { user, clinic, role: a.ok ? "owner" : (m.role as Role), isAdmin: a.ok };
+    return { user, clinic, isAdmin: a.ok };
   });
 }
 

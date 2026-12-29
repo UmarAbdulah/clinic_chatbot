@@ -10,12 +10,12 @@ export async function findOrInviteUser(email: string): Promise<string> {
 
 /** Members with their email addresses. Run after checking access to the clinic. */
 export async function listMembers(clinicId: string) {
-  return sql()<{ user_id: string; role: "owner" | "staff"; email: string }[]>`
-    select m.user_id, m.role, u.email from clinic_members m join auth.users u on u.id = m.user_id
-    where m.clinic_id = ${clinicId} order by m.role, u.email`;
+  return sql()<{ user_id: string; email: string }[]>`
+    select m.user_id, u.email from clinic_members m join auth.users u on u.id = m.user_id
+    where m.clinic_id = ${clinicId} order by u.email`;
 }
 
-export async function addMember(tx: Tx, clinicId: string, userId: string, role: "owner" | "staff") {
+export async function addMember(tx: Tx, clinicId: string, userId: string, role: "owner" | "staff" = "staff") {
   await tx`insert into clinic_members (clinic_id, user_id, role) values (${clinicId}, ${userId}, ${role})
     on conflict (clinic_id, user_id) do update set role = excluded.role`;
 }

@@ -10,7 +10,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   if (!user) return new Response("Please log in again", { status: 401 });
   const m = await findMembership(user, slug);
   if (!m) return new Response("Not found", { status: 404 });
-  if (m.role !== "owner") return new Response("Only the clinic owner can export patient data", { status: 403 });
   if (!z.uuid().safeParse(id).success) return new Response("Not found", { status: 404 });
 
   const data = await asUser(user.id, async (tx) => {

@@ -1,6 +1,6 @@
 "use server";
 
-// Clinic settings are the owner's job (design 8.1). Every export re-checks that.
+// Anyone on the clinic's team may change these. Every export re-checks membership.
 import postgres from "postgres";
 import { revalidatePath } from "next/cache";
 import { fromZonedTime } from "date-fns-tz";
@@ -14,7 +14,7 @@ export type SettingsResult = { ok: true; warning?: string } | { ok: false; error
 
 class Refused extends Error {}
 
-/** Owner check, input validation, a user-scoped transaction and an audit entry, in that order. */
+/** Membership check, input validation, a user-scoped transaction and an audit entry, in that order. */
 async function change<S extends z.ZodType>(
   slug: string,
   schema: S,
@@ -23,7 +23,6 @@ async function change<S extends z.ZodType>(
   apply: (tx: Tx, data: z.output<S>, m: Membership) => Promise<string | void>,
 ): Promise<SettingsResult> {
   const m = await requireClinicMember(slug);
-  if (m.role !== "owner") return { ok: false, error: "Only the clinic owner can change settings" };
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   let warning: string | void;
@@ -154,11 +153,10 @@ export async function removeTimeOff(slug: string, timeOffId: string) {
   });
 }
 
-export async function inviteStaff(slug: string, email: string, role: "owner" | "staff"): Promise<SettingsResult> {
+export async function inviteStaff(slug: string, email: string): Promise<SettingsResult> {
   const m = await requireClinicMember(slug);
-  if (m.role !== "owner") return { ok: false, error: "Only the clinic owner can invite people" };
-  const schema = z.object({ email: z.email("Enter a valid email address"), role: z.enum(["owner", "staff"]) });
-  const input = schema.safeParse({ email: email.trim().toLowerCase(), role });
+  const schema = z.object({ email: z.email("Enter a valid email address") });
+  const input = schema.safeParse({ email: email.trim().toLowerCase() });
   if (!input.success) return { ok: false, error: input.error.issues[0].message };
   let userId: string;
   try {
@@ -167,8 +165,8 @@ export async function inviteStaff(slug: string, email: string, role: "owner" | "
     console.error("invite failed", e);
     return { ok: false, error: "The invitation could not be sent. Please try again." };
   }
-  if (userId === m.user.id) return { ok: false, error: "You can't change your own role" };
-  return change(slug, z.string(), userId, "invite", (tx, id) => addMember(tx, m.clinic.id, id, input.data.role));
+  if (userId === m.user.id) return { ok: false, error: "You are already on the team" };
+  return change(slug, z.string(), userId, "invite", (tx, id) => addMember(tx, m.clinic.id, id));
 }
 
 export async function removeStaff(slug: string, userId: string) {

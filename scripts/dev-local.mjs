@@ -177,8 +177,8 @@ if (process.argv.includes("--prod")) execFileSync(next, ["build"], { cwd: ROOT, 
 const app = spawn(next, [process.argv.includes("--prod") ? "start" : "dev", "-p", String(APP_PORT), "-H", "127.0.0.1"], { cwd: ROOT, env, stdio: "inherit" });
 
 console.log(`\n  FloeAI Clinic (local)  ${APP_URL}
-  Clinic owner:  owner@sunrise.test
-  Front desk:    staff@sunrise.test
+  Clinic login:  owner@sunrise.test
+  Second login:  staff@sunrise.test
   FloeAI admin:  admin@floeai.dev
   Password:      ${PASSWORD}
   Stop with Ctrl+C.\n`);

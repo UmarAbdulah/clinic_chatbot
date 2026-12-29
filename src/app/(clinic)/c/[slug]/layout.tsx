@@ -15,10 +15,10 @@ export default function ClinicLayout({ children, params }: LayoutProps<"/c/[slug
 
 async function Shell({ children, params }: { children: ReactNode; params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { clinic, user, isAdmin, role } = await requireClinicMember(slug);
+  const { clinic, user, isAdmin } = await requireClinicMember(slug);
   const waiting = await asUser(user.id, (tx) => needsReplyCount(tx, clinic.id));
   return (
-    <AppShell slug={slug} clinicName={clinic.name} demo={clinic.channel_mode === "simulator"} email={user.email} role={role} isAdmin={isAdmin} waiting={waiting}>
+    <AppShell slug={slug} clinicName={clinic.name} demo={clinic.channel_mode === "simulator"} email={user.email} isAdmin={isAdmin} waiting={waiting}>
       {(clinic as { wa_token_invalid?: boolean }).wa_token_invalid && (
         <p role="alert" className="bg-destructive px-4 py-2 text-sm font-medium text-white">
           WhatsApp is disconnected: Meta rejected the access token, so messages are not being sent. Please contact FloeAI.

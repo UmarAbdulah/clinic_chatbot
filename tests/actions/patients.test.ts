@@ -74,12 +74,10 @@ describe("export and delete", () => {
     expect(log.map((l: any) => ({ ...l }))).toEqual([{ action: "delete_patient", user_id: owner.id }]);
   });
 
-  it("is for the clinic owner only", async () => {
+  it("is open to every member of the clinic", async () => {
     loginAs(staff);
-    expect(await deletePatientAction("sunrise", sara.id)).toMatchObject({ ok: false, error: expect.stringMatching(/owner/i) });
-    expect((await download(sara.id)).status).toBe(403);
-    const [p] = await q((tx) => tx`select deleted from patients where id = ${sara.id}`);
-    expect(p.deleted).toBe(false);
+    expect((await download(sara.id)).status).toBe(200);
+    expect(await deletePatientAction("sunrise", sara.id)).toEqual({ ok: true });
   });
 
   it("never reaches another clinic's patient", async () => {

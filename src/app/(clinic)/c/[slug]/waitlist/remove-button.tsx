@@ -10,6 +10,8 @@ export function RemoveButton({ slug, id, name }: { slug: string; id: string; nam
     <Button
       size="sm"
       variant="outline"
+      className="h-11"
+      aria-label={`Remove ${name}`}
       disabled={busy}
       onClick={() => window.confirm(`Remove ${name} from the waitlist?`) && run(() => removeFromWaitlist(slug, id), "Removed")}
     >

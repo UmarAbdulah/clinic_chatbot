@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function PatientPage({ params }: PageProps<"/c/[slug]/patients/[id]">) {
   const { slug, id } = await params;
-  const { user, clinic, role } = await requireClinicMember(slug);
+  const { user, clinic } = await requireClinicMember(slug);
   if (!UUID.test(id)) notFound();
   const data = await asUser(user.id, async (tx) => {
     const detail = await patientDetail(tx, clinic.id, id);
@@ -77,13 +77,11 @@ export default async function PatientPage({ params }: PageProps<"/c/[slug]/patie
               </p>
               <p className="text-xs text-slate-400">{consent}</p>
             </div>
-            {role === "owner" && (
-              <div className="flex gap-2 self-start">
-                {/* A file download, so a plain link rather than page navigation. */}
-                <Button asChild variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"><a href={`/c/${slug}/patients/${id}/export`} download>Export data</a></Button>
-                <DeletePatient slug={slug} id={id} name={patient.name} />
-              </div>
-            )}
+            <div className="flex gap-2 self-start">
+              {/* A file download, so a plain link rather than page navigation. */}
+              <Button asChild variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"><a href={`/c/${slug}/patients/${id}/export`} download>Export data</a></Button>
+              <DeletePatient slug={slug} id={id} name={patient.name} />
+            </div>
           </div>
 
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">

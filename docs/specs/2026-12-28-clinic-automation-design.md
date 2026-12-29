@@ -118,8 +118,9 @@ Owner picked **A**.
 
 ### 8.1 Roles
 - **FloeAI admin** — all clinics.
-- **Clinic owner** — their clinic: doctors, staff, settings, data requests.
-- **Clinic staff** — schedule, patients, waitlist, conversations.
+- **Clinic team** — one level of access for everyone at a clinic: schedule, shifts,
+  patients, waitlist, conversations, settings, team logins, data requests.
+  (Changed 2026-12-30: the separate owner and staff roles were removed.)
 - **Patient** — WhatsApp only, no login.
 
 ### 8.2 Data model (Postgres)

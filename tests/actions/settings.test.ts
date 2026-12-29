@@ -42,20 +42,20 @@ const slots = () => q<any[]>(async (tx) =>
 const members = async () => (await q((tx) => tx`select u.email, m.role from clinic_members m join auth.users u on u.id = m.user_id
   where m.clinic_id = ${clinic.id} order by u.email`)).map((r: any) => `${r.email}:${r.role}`);
 
-describe("owner-only settings", () => {
-  it("refuses staff for every change", async () => {
+describe("one level of access", () => {
+  it("lets every member of the clinic change settings and the team", async () => {
     loginAs(staff);
     for (const r of [
-      await inviteStaff("sunrise", "new@sunrise.test", "staff"),
+      await inviteStaff("sunrise", "new@sunrise.test"),
       await updateBotSettings("sunrise", bot),
       await updateClinicProfile("sunrise", { name: "X", address: "", phone: "" }),
       await upsertDoctor("sunrise", { name: "Dr X", specialty: "", slotMinutes: 15, active: true }),
       await setDoctorHours("sunrise", doctor.id, []),
       await removeStaff("sunrise", owner.id),
     ]) {
-      expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/owner/i) });
+      expect(r).toMatchObject({ ok: true });
     }
-    expect(await members()).toEqual(["owner@sunrise.test:owner", "staff@sunrise.test:staff"]);
+    expect(await members()).toEqual(["new@sunrise.test:staff", "staff@sunrise.test:staff"]);
   });
 });
 
@@ -127,8 +127,8 @@ describe("doctors", () => {
 });
 
 describe("staff", () => {
-  it("owner invites a new person and can remove them", async () => {
-    expect(await inviteStaff("sunrise", "New@Sunrise.test", "staff")).toEqual({ ok: true });
+  it("invites a new person and can remove them", async () => {
+    expect(await inviteStaff("sunrise", "New@Sunrise.test")).toEqual({ ok: true });
     expect(await members()).toContain("new@sunrise.test:staff");
     const [u] = await q((tx) => tx`select id from auth.users where email = 'new@sunrise.test'`);
     expect(await removeStaff("sunrise", u.id)).toEqual({ ok: true });
@@ -137,11 +137,11 @@ describe("staff", () => {
 
   it("adds someone who already has an account without a second invite", async () => {
     await q((tx) => makeUser(tx, "locum@elsewhere.test"));
-    expect(await inviteStaff("sunrise", "locum@elsewhere.test", "staff")).toEqual({ ok: true });
+    expect(await inviteStaff("sunrise", "locum@elsewhere.test")).toEqual({ ok: true });
     expect(await members()).toContain("locum@elsewhere.test:staff");
   });
 
-  it("does not let the owner remove themselves", async () => {
+  it("does not let anyone remove themselves", async () => {
     expect(await removeStaff("sunrise", owner.id)).toMatchObject({ ok: false });
     expect(await members()).toContain("owner@sunrise.test:owner");
   });

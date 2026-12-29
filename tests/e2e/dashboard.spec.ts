@@ -36,7 +36,7 @@ test.beforeAll(async () => {
   await sql.end();
 });
 
-const NAV = ["Today", "Calendar", "Patients", "Waitlist", "Conversations", "Simulator", "Usage", "Settings"];
+const NAV = ["Today", "Calendar", "Shifts", "Patients", "Waitlist", "Conversations", "Simulator", "Usage", "Settings"];
 
 async function signIn(page: Page, who = "owner") {
   await page.goto("/login");
@@ -57,7 +57,7 @@ function nextWorkingDay() {
   return d.toISOString().slice(0, 10);
 }
 
-test("the eight tabs are in order, and the sidebar stays collapsed after a reload", async ({ page }) => {
+test("the nine tabs are in order, and the sidebar stays closed after a reload", async ({ page }) => {
   await signIn(page);
   await expect(sidebar(page).getByRole("link")).toHaveText(NAV.map((n) => new RegExp(`^${n}`)));
   // The highlight behind the open tab must not cover its name.
@@ -66,15 +66,19 @@ test("the eight tabs are in order, and the sidebar stays collapsed after a reloa
     const r = el.getBoundingClientRect();
     return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
   })).toBe(true);
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.getByRole("button", { name: "Close sidebar" }).click();
+  await expect(sidebar(page)).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
-  await expect(sidebar(page).getByRole("link", { name: "Calendar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open sidebar" })).toBeVisible();
+  await expect(sidebar(page)).toBeHidden();
+  await page.getByRole("button", { name: "Open sidebar" }).click();
+  await sidebar(page).getByRole("link", { name: "Calendar" }).click();
+  await page.waitForURL(/\/calendar$/);
 });
 
-test("the front desk has no Settings tab, and can sign out from the account menu", async ({ page }) => {
+test("the second login has Settings too, and can sign out from the account menu", async ({ page }) => {
   await signIn(page, "staff");
-  await expect(sidebar(page).getByRole("link", { name: "Settings" })).toHaveCount(0);
+  await expect(sidebar(page).getByRole("link", { name: "Settings" })).toBeVisible();
   await page.getByRole("button", { name: "Account" }).click();
   await expect(page.getByRole("menu")).toContainText("staff@sunrise.test");
   await page.getByRole("menuitem", { name: "Sign out" }).click();

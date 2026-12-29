@@ -10,8 +10,7 @@ import { deletePatient } from "@/lib/privacy";
 
 /** Erases a patient's personal data. Owner only: it cannot be undone. */
 export async function deletePatientAction(slug: string, patientId: string): Promise<{ ok: true; warning?: string } | { ok: false; error: string }> {
-  const { user, clinic, role } = await requireClinicMember(slug);
-  if (role !== "owner") return { ok: false, error: "Only the clinic owner can delete patient data" };
+  const { user, clinic } = await requireClinicMember(slug);
   if (!z.uuid().safeParse(patientId).success) return { ok: false, error: "Patient not found" };
   const pending = await asUser(user.id, async (tx) => {
     const [own] = await tx`select 1 from patients where id = ${patientId} and clinic_id = ${clinic.id} and not deleted`;

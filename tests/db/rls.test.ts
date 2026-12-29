@@ -44,25 +44,21 @@ describe("row level security", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("staff cannot promote themselves, add members or change the clinic", async () => {
+  it("any member can edit their clinic and its team, but not delete the clinic", async () => {
     const s = await twoClinics();
-    const promote = await asUser(s.member.id, (tx) => tx`update clinic_members set role = 'owner' where user_id = ${s.member.id}`);
-    expect(promote.count).toBe(0);
-    await expect(asUser(s.member.id, (tx) => makeMember(tx, s.outsider.id, s.a.id, "owner"))).rejects.toMatchObject({ code: "42501" });
-    const edit = await asUser(s.member.id, (tx) => tx`update clinics set channel_mode = 'whatsapp' where id = ${s.a.id}`);
-    expect(edit.count).toBe(0);
-    const del = await asUser(s.member.id, (tx) => tx`delete from clinics where id = ${s.a.id}`);
-    expect(del.count).toBe(0);
-  });
-
-  it("an owner can edit their clinic and its members but not delete the clinic", async () => {
-    const s = await twoClinics();
-    await asService((tx) => tx`update clinic_members set role = 'owner' where user_id = ${s.member.id}`);
     const edit = await asUser(s.member.id, (tx) => tx`update clinics set name = 'A2' where id = ${s.a.id}`);
     expect(edit.count).toBe(1);
     await asUser(s.member.id, (tx) => makeMember(tx, s.outsider.id, s.a.id, "staff"));
     const del = await asUser(s.member.id, (tx) => tx`delete from clinics where id = ${s.a.id}`);
     expect(del.count).toBe(0);
+  });
+
+  it("a member cannot change another clinic or join it", async () => {
+    const s = await twoClinics();
+    const edit = await asUser(s.member.id, (tx) => tx`update clinics set name = 'hacked' where id <> ${s.a.id}`);
+    expect(edit.count).toBe(0);
+    const [other] = await asService((tx) => tx`select id from clinics where id <> ${s.a.id} limit 1`);
+    await expect(asUser(s.member.id, (tx) => makeMember(tx, s.member.id, other.id, "staff"))).rejects.toMatchObject({ code: "42501" });
   });
 
   it("nobody at a clinic can rewrite or erase the audit log", async () => {
