@@ -24,9 +24,10 @@ export default async function PatientsPage({ params, searchParams }: PageProps<"
         const visits = p.visits.map((v) => ({ ...v, at: new Date(v.at).toISOString() }));
         const { next, lastSeen } = story(visits, now);
         return {
-          id: p.id, name: p.name, relation: p.relation, upcoming: !!next,
-          note: next ? `Next: ${day(next.at)} at ${formatInTimeZone(new Date(next.at), clinic.timezone, "h:mm aaa")} with ${next.doctor}`
-            : lastSeen ? `Last seen ${day(lastSeen.at)}` : visits.length ? "Nothing coming up" : "No visits yet",
+          id: p.id, name: p.name, relation: p.relation,
+          next: next ? { date: formatInTimeZone(new Date(next.at), clinic.timezone, "d"), month: formatInTimeZone(new Date(next.at), clinic.timezone, "MMM"),
+            when: `${formatInTimeZone(new Date(next.at), clinic.timezone, "EEE h:mm aaa")}`, doctor: next.doctor } : null,
+          note: lastSeen ? `Last seen ${day(lastSeen.at)}` : next ? "First visit coming up" : visits.length ? "Nothing coming up" : "No visits yet",
           dots: visits.slice(-5).map((v) => ({ status: v.status, label: `${day(v.at)}: ${LABEL[v.status]}` })),
         };
       })

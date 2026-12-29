@@ -43,10 +43,27 @@ test("typing part of a number finds the household, and Enter opens the first per
   await page.waitForURL(/\/patients\/[0-9a-f-]{36}$/);
 });
 
+test("the counts at the top filter the list", async ({ page }) => {
+  await open(page);
+  // Someone with a visit ahead must not also read as having nothing ahead (Cal Booked has only the coming one).
+  await expect(page.getByRole("link", { name: /Next:/ }).filter({ hasText: "Nothing coming up" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Cal Booked/ })).toContainText("First visit coming up");
+  const families = page.getByRole("button", { name: /Families/ });
+  await families.click();
+  await expect(families).toHaveAttribute("aria-pressed", "true");
+  await expect(family(page)).toBeVisible();
+  await expect(page.getByTestId("household").filter({ hasText: "Cal Booked" })).toHaveCount(0);
+  await families.click();
+  await expect(page.getByTestId("household").filter({ hasText: "Cal Booked" })).toHaveCount(1);
+});
+
 test("the record tells the story, and switches between family members", async ({ page }) => {
   await open(page);
   await page.getByRole("link", { name: /Zara Family/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Zara Family");
+  // The next visit and how often they turn up are readable without scrolling the history.
+  await expect(page.getByTestId("next-visit")).toContainText("Dr Priya Naidoo");
+  await expect(page.getByTestId("turned-up")).toContainText("50%");
   const line = page.getByRole("list", { name: "Visits" });
   await expect(line.getByRole("listitem")).toHaveCount(3);
   await expect(line).toContainText("months apart");
