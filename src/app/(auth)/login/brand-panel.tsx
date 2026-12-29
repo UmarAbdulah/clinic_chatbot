@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 import { BellRing, CalendarDays, Check, Workflow } from "lucide-react";
 import { Brand } from "./brand";
-import { Item, rise, stagger } from "./motion";
+import { Item, rise, stagger } from "@/components/motion";
 
 const drift = (duration: number, delay: number) => ({
   animate: { y: [0, -6, 0] },

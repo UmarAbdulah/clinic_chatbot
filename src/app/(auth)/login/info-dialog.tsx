@@ -3,7 +3,7 @@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 /** A link that opens a short explanation, for things that don't have their own page yet. */
-export function InfoDialog({ label, title, text, font, className = "" }: { label: string; title: string; text: string; font: string; className?: string }) {
+export function InfoDialog({ label, title, text, className = "" }: { label: string; title: string; text: string; className?: string }) {
   return (
     <Dialog>
       <DialogTrigger
@@ -11,7 +11,7 @@ export function InfoDialog({ label, title, text, font, className = "" }: { label
       >
         {label}
       </DialogTrigger>
-      <DialogContent className={`auth-theme gap-3 p-6 ${font}`}>
+      <DialogContent className="gap-3 p-6">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="leading-relaxed">{text}</DialogDescription>

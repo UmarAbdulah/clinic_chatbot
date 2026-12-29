@@ -13,6 +13,11 @@ export function CalmMotion({ children }: { children: React.ReactNode }) {
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
 }
 
+/** Brings its `Item` children in one after another. */
+export function Stagger({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <motion.div variants={stagger} initial="hidden" animate="show" className={className}>{children}</motion.div>;
+}
+
 export function Item({ className, children }: { className?: string; children: React.ReactNode }) {
   return <motion.div variants={rise} className={className}>{children}</motion.div>;
 }

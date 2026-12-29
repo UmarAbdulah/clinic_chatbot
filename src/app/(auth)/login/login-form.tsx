@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signIn, type LoginState } from "./actions";
 import { InfoDialog } from "./info-dialog";
-import { Item, stagger } from "./motion";
+import { Item, stagger } from "@/components/motion";
 
 const FIELD = "h-11 bg-card pl-10 text-base shadow-[0_1px_2px_rgb(11_31_51/0.04)] transition-[border-color,box-shadow] duration-200 md:text-sm";
 const ICON = "pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary";
@@ -18,7 +18,7 @@ function FieldError({ id, text }: { id: string; text?: string }) {
   return text ? <p id={id} className="text-sm text-destructive">{text}</p> : null;
 }
 
-export function LoginForm({ font }: { font: string }) {
+export function LoginForm() {
   const [state, action, pending] = useActionState<LoginState, FormData>(signIn, {});
   const expired = useSearchParams().get("error");
   // Kept in state so a wrong password doesn't undo them when the form resets.
@@ -102,7 +102,6 @@ export function LoginForm({ font }: { font: string }) {
           Remember me
         </label>
         <InfoDialog
-          font={font}
           label="Forgot password?"
           title="Need a new password?"
           text="Password resets aren’t available online yet. Please contact FloeAI to get you back in."

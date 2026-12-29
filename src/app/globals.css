@@ -7,7 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -48,25 +48,26 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Navy type with a muted teal accent. */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
+  --background: #ffffff;
+  --foreground: #0b1f33;
+  --card: #ffffff;
   --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  --popover: #ffffff;
+  --popover-foreground: #0b1f33;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --muted: #f6f8f9;
+  --muted-foreground: #526173;
+  --accent: #f0fdfa;
+  --accent-foreground: #0b1f33;
+  --destructive: #b42318;
+  --border: #e3e8ee;
+  --input: #b6c0cc;
+  --ring: #0f766e;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -129,26 +130,22 @@
   }
 }
 
-/* Sign-in screen: navy type with a muted teal accent, scoped so the dashboard is unchanged. */
-.auth-theme {
-  --background: #ffffff;
-  --foreground: #0b1f33;
-  --card: #ffffff;
-  --popover: #ffffff;
-  --popover-foreground: #0b1f33;
-  --primary: #0f766e;
-  --primary-foreground: #ffffff;
-  --muted: #f6f8f9;
-  --muted-foreground: #526173;
-  --accent: #f0fdfa;
-  --accent-foreground: #0b1f33;
-  --border: #e3e8ee;
-  --input: #b6c0cc;
-  --ring: #0f766e;
-  --destructive: #b42318;
-}
-
 /* One dash period (see the sign-in heart line), so the loop has no jump. */
 @keyframes heartline {
   to { stroke-dashoffset: -0.5; }
+}
+
+/* Today's live lines. */
+@keyframes runline {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes march {
+  to { stroke-dashoffset: -12; }
+}
+@keyframes breathe {
+  50% { scale: 1.45; opacity: 0.55; }
+}
+@keyframes glow {
+  50% { box-shadow: 0 0 0 5px rgb(255 255 255 / 0.15); }
 }

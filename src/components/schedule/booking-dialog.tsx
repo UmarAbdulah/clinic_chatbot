@@ -37,7 +37,7 @@ export function BookingDialog({
       }}
     >
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-md [&_input:not([type=checkbox])]:h-10 [&_select]:h-10">
         <DialogHeader>
           <DialogTitle>Book an appointment</DialogTitle>
           <DialogDescription>For a patient on the phone or at the desk.</DialogDescription>
@@ -89,7 +89,7 @@ export function BookingDialog({
               <span className="block text-muted-foreground">Ask them first. A confirmation is sent now.</span>
             </span>
           </label>
-          <Button type="submit" className="w-full" disabled={busy || !choice.at}>Book appointment</Button>
+          <Button type="submit" className="h-10 w-full cursor-pointer" disabled={busy || !choice.at}>{busy ? "Booking…" : "Book appointment"}</Button>
         </form>
       </DialogContent>
     </Dialog>

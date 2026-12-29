@@ -1,95 +1,87 @@
-import Link from "next/link";
-import { requireClinicMember } from "@/lib/auth";
-import { needsReplyCount } from "@/lib/dashboard/conversations";
+import { formatInTimeZone } from "date-fns-tz";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { TodayBoard } from "@/components/today/board";
+import { requireClinicMember } from "@/lib/auth";
+import { todayStats } from "@/lib/dashboard/schedule";
+import { automationActivity, availability, dayAppointments, failedReminders, freeOn, hoursOn, minuteOfDay, waitingConversations } from "@/lib/dashboard/today";
+import { firstName, followUps, greeting } from "@/lib/dashboard/today-view";
 import { asUser } from "@/lib/db";
-import { daySchedule, todayStats } from "@/lib/dashboard/schedule";
 import { listActiveDoctors } from "@/lib/repo/doctors";
-import { formatSlotParts, localDate } from "@/lib/time";
-import { AppointmentActions } from "@/components/schedule/appointment-actions";
-import { BookingDialog } from "@/components/schedule/booking-dialog";
-import { StatusBadge } from "@/components/schedule/status-badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { addDaysToDate, formatDay, localDate } from "@/lib/time";
 
-export default async function TodayPage({ params }: PageProps<"/c/[slug]">) {
+const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+
+export default async function TodayPage({ params, searchParams }: PageProps<"/c/[slug]">) {
   const { slug } = await params;
+  const q = await searchParams;
   const { user, clinic } = await requireClinicMember(slug);
   const now = new Date();
   const today = localDate(now, clinic.timezone);
-  const { stats, rows, doctors, waiting } = await asUser(user.id, async (tx) => ({
-    stats: await todayStats(tx, clinic, now),
-    rows: await daySchedule(tx, clinic, today),
-    waiting: await needsReplyCount(tx, clinic.id),
-    doctors: (await listActiveDoctors(tx, clinic.id)).map((d) => ({ id: d.id, name: d.name })),
-  }));
+  const date = isDate(q.date) ? q.date : today;
+
+  const data = await asUser(user.id, async (tx) => {
+    const active = await listActiveDoctors(tx, clinic.id);
+    return {
+      doctors: active.map((d) => ({ id: d.id, name: d.name, slotMinutes: d.slot_minutes })),
+      hours: await hoursOn(tx, clinic, date),
+      stats: await todayStats(tx, clinic, now),
+      todays: await dayAppointments(tx, clinic, today),
+      appointments: await dayAppointments(tx, clinic, date),
+      free: await freeOn(tx, clinic, active, date, now),
+      tomorrow: await dayAppointments(tx, clinic, addDaysToDate(today, 1)),
+      failed: await failedReminders(tx, clinic, now),
+      waiting: await waitingConversations(tx, clinic, now),
+      availability: await availability(tx, clinic, now),
+      activity: await automationActivity(tx, clinic, now),
+    };
+  });
+
+  const { stats } = data;
+  const booked = data.todays.filter((a) => a.status !== "cancelled");
+  const confirmed = booked.filter((a) => a.status === "confirmed" || a.status === "completed").length;
+  const pending = booked.filter((a) => a.status === "booked").length;
+  const cancelled = data.todays.length - booked.length;
+  const name = firstName(user.email);
+  const minute = minuteOfDay(now, clinic.timezone);
+  const chase = followUps(data.todays, minute);
+  const tomorrow = data.tomorrow.filter((a) => a.status !== "cancelled");
 
   return (
-    <div className="space-y-6">
+    <>
       <AutoRefresh seconds={30} />
-      {waiting > 0 && (
-        <Link href={`/c/${slug}/conversations?filter=needs-reply`} className="block rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900">
-          {waiting === 1 ? "1 patient is waiting for a reply from reception →" : `${waiting} patients are waiting for a reply from reception →`}
-        </Link>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Today</h1>
-          <p className="text-sm text-muted-foreground">{formatSlotParts(now, clinic.timezone).day}</p>
-        </div>
-        {doctors.length > 0 && (
-          <BookingDialog slug={slug} doctors={doctors} initial={{ doctorId: doctors[0].id, date: today, at: "" }} trigger={<Button>New booking</Button>} />
-        )}
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          ["Patients today", stats.patients],
-          ["Confirmed", `${stats.confirmedPct}%`],
-          ["Open slots left today", stats.openSlots],
-          ["On the waitlist", stats.waitlist],
-        ].map(([label, value]) => (
-          <Card key={label}>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <p className="text-2xl font-semibold tabular-nums">{value}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {rows.length === 0 ? (
-        <p className="rounded-lg border p-6 text-center text-muted-foreground">No appointments today.</p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Time</TableHead>
-              <TableHead>Patient</TableHead>
-              <TableHead>Doctor</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell className="font-medium whitespace-nowrap">{formatSlotParts(r.starts_at, clinic.timezone).time}</TableCell>
-                <TableCell>
-                  {r.patient}
-                  <span className="block text-xs text-muted-foreground">{r.phone}</span>
-                </TableCell>
-                <TableCell>{r.doctor}</TableCell>
-                <TableCell><StatusBadge status={r.status} /></TableCell>
-                <TableCell>
-                  <AppointmentActions slug={slug} date={today} doctors={doctors} appointment={{ id: r.id, status: r.status, doctorId: r.doctor_id, patient: r.patient }} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </div>
+      <TodayBoard
+        slug={slug}
+        date={date}
+        today={today}
+        isToday={date === today}
+        isPast={date < today}
+        now={minute}
+        dayLabel={formatDay(date, clinic.timezone, now)}
+        prev={addDaysToDate(date, -1)}
+        next={addDaysToDate(date, 1)}
+        hello={`${greeting(Number(formatInTimeZone(now, clinic.timezone, "H")))}${name ? `, ${name}` : ""}`}
+        dateLine={formatInTimeZone(now, clinic.timezone, "EEEE, d MMMM")}
+        clinicName={clinic.name}
+        figures={[
+          { label: "Today’s appointments", value: booked.length, note: `${stats.patients} patients` },
+          { label: "Confirmed", value: confirmed, note: `${pending} still pending` },
+          { label: "Cancelled", value: cancelled, note: "today" },
+          { label: "Available slots", value: stats.openSlots, note: "left today" },
+          { label: "On the waitlist", value: stats.waitlist, note: "want an earlier time" },
+        ]}
+        doctors={data.doctors}
+        availability={data.availability}
+        hours={data.hours}
+        appointments={data.appointments}
+        free={data.free}
+        waiting={data.waiting}
+        activity={data.activity}
+        failed={data.failed}
+        unmarked={chase.unmarked}
+        unconfirmed={chase.unconfirmed}
+        nextUp={chase.next}
+        tomorrow={{ date: addDaysToDate(today, 1), booked: tomorrow.length, unconfirmed: tomorrow.filter((a) => a.status === "booked").length }}
+      />
+    </>
   );
 }
