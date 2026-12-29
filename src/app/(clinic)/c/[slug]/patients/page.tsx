@@ -1,10 +1,11 @@
-import Link from "next/link";
+import { formatInTimeZone } from "date-fns-tz";
+import { Directory } from "@/components/patients/directory";
 import { requireClinicMember } from "@/lib/auth";
-import { asUser } from "@/lib/db";
+import { story } from "@/lib/dashboard/patient-view";
 import { searchPatients } from "@/lib/dashboard/patients";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { asUser } from "@/lib/db";
+
+const LABEL: Record<string, string> = { booked: "Pending", confirmed: "Confirmed", completed: "Completed", cancelled: "Cancelled", no_show: "No-show" };
 
 export default async function PatientsPage({ params, searchParams }: PageProps<"/c/[slug]/patients">) {
   const { slug } = await params;
@@ -12,37 +13,26 @@ export default async function PatientsPage({ params, searchParams }: PageProps<"
   const term = typeof q === "string" ? q.slice(0, 100) : "";
   const { user, clinic } = await requireClinicMember(slug);
   const groups = await asUser(user.id, (tx) => searchPatients(tx, clinic.id, term));
+  const now = new Date();
+  const day = (at: string) => formatInTimeZone(new Date(at), clinic.timezone, "EEE d MMM");
+  const typed = term.trim().toLowerCase();
 
-  return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Patients</h1>
-      <form className="flex max-w-md gap-2">
-        <Input key={term} name="q" defaultValue={term} placeholder="Search by name or phone number" aria-label="Search patients" />
-        <Button type="submit">Search</Button>
-      </form>
-      {groups.length === 0 && <p className="text-muted-foreground">{term ? "No patients match that." : "No patients yet."}</p>}
-      <ul className="space-y-2">
-        {groups.map((g) => (
-          <li key={g.contact_id} className="rounded-xl border p-3">
-            <p className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
-              {g.phone}
-              {g.opted_out ? <Badge variant="destructive">Opted out</Badge> : !g.consent && <Badge variant="secondary">No WhatsApp consent</Badge>}
-            </p>
-            <ul className="flex flex-wrap gap-2">
-              {g.patients.map((p) => (
-                <li key={p.id}>
-                  <Button asChild variant="outline" size="sm">
-                    <Link prefetch={false} href={`/c/${slug}/patients/${p.id}`}>
-                      {p.name}
-                      {p.relation !== "self" && <span className="text-muted-foreground"> · {p.relation}</span>}
-                    </Link>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  const households = groups.map((g) => ({
+    contactId: g.contact_id, phone: g.phone, consent: g.consent, optedOut: g.opted_out,
+    people: g.patients
+      .map((p) => {
+        const visits = p.visits.map((v) => ({ ...v, at: new Date(v.at).toISOString() }));
+        const { next, lastSeen } = story(visits, now);
+        return {
+          id: p.id, name: p.name, relation: p.relation, upcoming: !!next,
+          note: next ? `Next: ${day(next.at)} at ${formatInTimeZone(new Date(next.at), clinic.timezone, "h:mm aaa")} with ${next.doctor}`
+            : lastSeen ? `Last seen ${day(lastSeen.at)}` : visits.length ? "Nothing coming up" : "No visits yet",
+          dots: visits.slice(-5).map((v) => ({ status: v.status, label: `${day(v.at)}: ${LABEL[v.status]}` })),
+        };
+      })
+      // Whoever was searched for sits at the top of their household.
+      .sort((a, b) => Number(!!typed && b.name.toLowerCase().includes(typed)) - Number(!!typed && a.name.toLowerCase().includes(typed))),
+  }));
+
+  return <Directory slug={slug} term={term} households={households} />;
 }

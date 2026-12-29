@@ -5,7 +5,7 @@ export type PatientGroup = {
   phone: string;
   consent: boolean;
   opted_out: boolean;
-  patients: { id: string; name: string; relation: string }[];
+  patients: { id: string; name: string; relation: string; visits: { at: string; status: string; doctor: string }[] }[];
 };
 
 const like = (s: string) => `%${s.replace(/[\\%_]/g, "\\$&")}%`;
@@ -17,7 +17,10 @@ export async function searchPatients(tx: Tx, clinicId: string, term: string, lim
   const digits = /^[\d\s()+-]+$/.test(t) ? t.replace(/\D/g, "").replace(/^0+/, "") : "";
   return tx<PatientGroup[]>`
     select c.id as contact_id, c.phone, c.wa_consent as consent, c.opted_out,
-      json_agg(json_build_object('id', p.id, 'name', p.name, 'relation', p.relation) order by p.name) as patients
+      json_agg(json_build_object('id', p.id, 'name', p.name, 'relation', p.relation, 'visits', coalesce((
+        select json_agg(json_build_object('at', v.starts_at, 'status', v.status, 'doctor', v.doctor) order by v.starts_at)
+        from (select a.starts_at, a.status, d.name as doctor from appointments a join doctors d on d.id = a.doctor_id
+          where a.patient_id = p.id order by a.starts_at desc limit 12) v), '[]')) order by p.name) as patients
     from contacts c join patients p on p.contact_id = c.id and not p.deleted
     where c.clinic_id = ${clinicId}
       and (${t === ""}

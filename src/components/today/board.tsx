@@ -7,15 +7,13 @@ import { ArrowUpRight, BellRing, CalendarCheck, CalendarX, Check, ChevronLeft, C
 import { CalmMotion, Item, Stagger } from "@/components/motion";
 import { AppointmentActions } from "@/components/schedule/appointment-actions";
 import { BookingDialog } from "@/components/schedule/booking-dialog";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Activity, ActivityKind, Appointment, FailedReminder, Status, Waiting } from "@/lib/dashboard/today";
 import { buildTimeline, freeStretches } from "@/lib/dashboard/today-view";
 import { Attention } from "./attention";
+import { AppointmentDetails } from "./details";
 import { Pulse, type PulseProps } from "./pulse";
 import { clock, SOURCE, STATUS, StatusChip } from "./shared";
 
-const REMINDER: Record<string, string> = { pending: "Scheduled", sent: "Sent", skipped: "Not sent", failed: "Failed to send" };
 const KIND: Record<ActivityKind, typeof BellRing> = {
   booked: CalendarCheck, confirmed: Check, reminder: BellRing, waitlist: ListPlus, cancelled: CalendarX, offer: Sparkles,
 };
@@ -261,36 +259,7 @@ export function TodayBoard(p: Props) {
         </div>
       </Stagger>
 
-      <Dialog open={!!selected} onOpenChange={(o) => !o && setOpenId(null)}>
-        {selected && (
-          <DialogContent className="max-h-[90dvh] gap-4 overflow-y-auto p-5 sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle className="text-lg">{selected.patient}</DialogTitle>
-              <DialogDescription>{p.dayLabel} at {selected.time}</DialogDescription>
-            </DialogHeader>
-            <dl className="divide-y text-sm">
-              {[
-                ["Status", <StatusChip key="s" status={selected.status} />],
-                ["Doctor", `${selected.doctor}${selected.specialty ? ` · ${selected.specialty}` : ""}`],
-                ["Booked through", SOURCE[selected.source].label],
-                ["Phone", selected.phone || "Removed"],
-                ["Reminder", selected.reminder ? REMINDER[selected.reminder] : "None scheduled"],
-              ].map(([label, value]) => (
-                <div key={label as string} className="flex justify-between gap-4 py-2">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="text-right font-medium">{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button asChild variant="outline" className="h-9">
-                <Link prefetch={false} href={`/c/${slug}/patients/${selected.patientId}`}>View patient record</Link>
-              </Button>
-              {actions(selected)}
-            </div>
-          </DialogContent>
-        )}
-      </Dialog>
+      <AppointmentDetails slug={slug} date={date} when={p.dayLabel} doctors={doctors} appointment={selected} onClose={() => setOpenId(null)} />
     </CalmMotion>
   );
 }

@@ -30,8 +30,8 @@ test("a patient books in the simulator and reception sees it", async ({ page }) 
   await page.getByRole("link", { name: "Calendar" }).click();
   await page.getByRole("link", { name: "Week", exact: true }).click();
   // The first free day can fall in the next week.
-  const booking = page.getByRole("main").getByText("Ella Test");
+  const booking = page.getByRole("main").getByRole("button", { name: /^Ella Test,/ });
   await expect(page.getByText(/Week of/)).toBeVisible();
-  if (!(await booking.count())) await page.getByRole("link", { name: "Later →" }).click();
+  if (!(await booking.count())) await page.getByRole("link", { name: "Later" }).click();
   await expect(booking.first()).toBeVisible();
 });

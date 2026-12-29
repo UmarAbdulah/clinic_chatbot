@@ -14,7 +14,7 @@ export function DeletePatient({ slug, id, name }: { slug: string; id: string; na
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="destructive">Delete patient</Button>
+        <Button variant="destructive" className="border border-red-400/40 bg-red-500/15 text-red-200 hover:bg-red-500/30">Delete patient</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
