@@ -61,6 +61,12 @@ describe("row level security", () => {
     await expect(asUser(s.member.id, (tx) => makeMember(tx, s.member.id, other.id, "staff"))).rejects.toMatchObject({ code: "42501" });
   });
 
+  it("only holds UK clinics and UK message rates", async () => {
+    await expect(asService((tx) => makeClinic(tx, { country: "ZA" }))).rejects.toMatchObject({ code: "23514" });
+    await expect(asService((tx) => tx`insert into message_rates (country, category, usd_per_message, effective_from) values ('ZA', 'utility', 1, '2030-01-01')`))
+      .rejects.toMatchObject({ code: "23514" });
+  });
+
   it("nobody at a clinic can rewrite or erase the audit log", async () => {
     const s = await twoClinics();
     await asUser(s.member.id, (tx) => tx`insert into audit_log (clinic_id, user_id, action, target) values (${s.a.id}, ${s.member.id}, 'view_patient', 'x')`);

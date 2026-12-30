@@ -18,7 +18,7 @@ export default async function SimulatorPage({ params }: PageProps<"/c/[slug]/sim
           patients on the waitlist.
         </p>
       )}
-      <Simulator slug={slug} defaultPhone={clinic.country === "ZA" ? "+27821230000" : "+447700900123"} />
+      <Simulator slug={slug} defaultPhone="+447700900123" />
     </div>
   );
 }

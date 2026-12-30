@@ -3,6 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { motion } from "motion/react";
+import { Rocket } from "lucide-react";
+import { gradient, initials } from "@/components/patients/shared";
 import { NativeSelect } from "@/components/native-select";
 import { useRun } from "@/components/use-run";
 import { Button } from "@/components/ui/button";
@@ -31,7 +34,7 @@ function ActionForm({ action, submit, children, success = "Saved", className = "
       }}
     >
       {children}
-      <Button type="submit" size="sm" disabled={busy}>{submit}</Button>
+      <Button type="submit" className="h-11" disabled={busy}>{submit}</Button>
     </form>
   );
 }
@@ -48,36 +51,53 @@ function Field({ label, name, ...props }: { label: string; name: string } & Reac
 export function NewClinicForm() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState({ name: "", slug: "" });
   return (
-    <form
-      className="max-w-md space-y-3"
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <form
+        className="space-y-4 rounded-3xl border bg-white p-5 shadow-lg sm:p-7"
+        onChange={(e) => {
+          const f = new FormData(e.currentTarget);
+          setPreview({ name: s(f, "name"), slug: s(f, "slug") });
+        }}
       onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         setBusy(true);
         try {
-          const r = await createClinic({ name: s(f, "name"), slug: s(f, "slug"), country: s(f, "country") as "GB", ownerEmail: s(f, "ownerEmail") });
+          const r = await createClinic({ name: s(f, "name"), slug: s(f, "slug"), ownerEmail: s(f, "ownerEmail") });
           if (!r.ok) return void toast.error(r.error);
           if (r.warning) toast.warning(r.warning, { duration: 10000 });
-          else toast.success("Clinic created and owner invited");
+          else toast.success("Clinic created and invite sent");
           router.push(`/admin/clinics/${r.id}`);
         } finally {
           setBusy(false);
         }
       }}
-    >
-      <Field label="Clinic name" name="name" required />
-      <Field label="Web address (used in the dashboard link)" name="slug" required placeholder="sunrise-clinic" />
-      <div className="space-y-1">
-        <Label htmlFor="a-country">Country</Label>
-        <NativeSelect id="a-country" name="country" defaultValue="GB">
-          <option value="GB">United Kingdom</option>
-          <option value="ZA">South Africa</option>
-        </NativeSelect>
-      </div>
-      <Field label="Owner’s email" name="ownerEmail" type="email" required />
-      <Button type="submit" disabled={busy}>Create clinic and invite owner</Button>
-    </form>
+      >
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight text-[#0b1f33]">New clinic</h1>
+          <p className="text-sm text-muted-foreground">It starts in demo mode, so you can show the full flow before any Meta approval.</p>
+        </div>
+        <Field label="Clinic name" name="name" required />
+        <Field label="Web address (used in the dashboard link)" name="slug" required placeholder="sunrise-clinic" />
+        <Field label="Login email" name="ownerEmail" type="email" required />
+        <Button type="submit" className="h-12 w-full bg-gradient-to-r from-teal-600 to-violet-600 text-base font-bold" disabled={busy}>Create clinic and send invite</Button>
+      </form>
+
+      <aside aria-label="Preview" className="overflow-hidden rounded-3xl bg-[#0b1f33] p-6 text-center text-white shadow-xl lg:sticky lg:top-6">
+        <motion.div aria-hidden className="mx-auto w-fit" animate={{ y: [0, -12, 0] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}>
+          <Rocket className="size-16 -rotate-45 fill-amber-300 text-amber-300 drop-shadow-[0_0_20px_#fcd34d]" />
+        </motion.div>
+        <motion.span key={initials(preview.name)} aria-hidden initial={{ scale: 0.6 }} animate={{ scale: 1 }}
+          className={`mx-auto mt-6 grid size-20 place-items-center rounded-3xl bg-gradient-to-br text-2xl font-extrabold ${gradient(preview.name || "New clinic")}`}>
+          {initials(preview.name) || "?"}
+        </motion.span>
+        <p className="mt-3 text-2xl font-extrabold break-words">{preview.name || "Your new clinic"}</p>
+        <p className="text-sm break-all text-teal-300">/c/{preview.slug || "web-address"}</p>
+        <p className="mx-auto mt-4 w-fit rounded-full bg-amber-300 px-3 py-1 text-xs font-extrabold text-[#0b1f33]">Starts in demo mode</p>
+      </aside>
+    </div>
   );
 }
 
@@ -107,7 +127,7 @@ export function TemplateForm({ clinicId, purpose, name, language, approved }: {
     <ActionForm className="flex flex-wrap items-end gap-3" submit="Save" action={(f) => setTemplate(clinicId, purpose, s(f, `name-${purpose}`), ok, s(f, `lang-${purpose}`))}>
       <Field label={purpose} name={`name-${purpose}`} defaultValue={name} required />
       <div className="w-24"><Field label="Language" name={`lang-${purpose}`} defaultValue={language} required /></div>
-      <label className="flex h-8 items-center gap-2 text-sm">
+      <label className="flex h-11 items-center gap-2 text-sm">
         <Checkbox checked={ok} onCheckedChange={(v) => setOk(v === true)} /> Approved by Meta
       </label>
     </ActionForm>
@@ -119,6 +139,7 @@ export function ModeButton({ clinicId, live }: { clinicId: string; live: boolean
   return (
     <Button
       variant={live ? "outline" : "default"}
+      className="h-12 px-6 text-base font-bold"
       disabled={busy}
       onClick={() =>
         window.confirm(live ? "Switch back to demo mode? Patients will stop receiving messages." : "Go live? Real messages will be sent to patients.") &&
@@ -134,8 +155,8 @@ export function CopyBox({ label, value }: { label: string; value: string }) {
     <div className="space-y-1">
       <p className="text-sm font-medium">{label}</p>
       <div className="flex gap-2">
-        <Input readOnly aria-label={label} value={value} />
-        <Button type="button" variant="outline" onClick={() => navigator.clipboard.writeText(value).then(() => toast.success("Copied"))}>Copy</Button>
+        <Input readOnly aria-label={label} value={value} className="h-11" />
+        <Button type="button" variant="outline" className="h-11" onClick={() => navigator.clipboard.writeText(value).then(() => toast.success("Copied"))}>Copy</Button>
       </div>
     </div>
   );
@@ -144,14 +165,10 @@ export function CopyBox({ label, value }: { label: string; value: string }) {
 export function RateForm({ today }: { today: string }) {
   return (
     <ActionForm
-      className="flex flex-wrap items-end gap-3"
+      className="space-y-3 [&_button[type=submit]]:w-full [&_input]:h-11 [&_select]:h-11 [&>div]:w-full [&_[data-slot=native-select-wrapper]]:w-full"
       submit="Save rate"
-      action={(f) => upsertRate(s(f, "country") as "GB", s(f, "category") as "utility", Number(s(f, "usd")), s(f, "from"))}
+      action={(f) => upsertRate(s(f, "category") as "utility", Number(s(f, "usd")), s(f, "from"))}
     >
-      <div className="space-y-1">
-        <Label htmlFor="a-country">Country</Label>
-        <NativeSelect id="a-country" name="country"><option value="GB">GB</option><option value="ZA">ZA</option></NativeSelect>
-      </div>
       <div className="space-y-1">
         <Label htmlFor="a-category">Category</Label>
         <NativeSelect id="a-category" name="category">

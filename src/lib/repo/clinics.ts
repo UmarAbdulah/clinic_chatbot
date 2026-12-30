@@ -13,7 +13,7 @@ export type Clinic = {
   id: string;
   name: string;
   slug: string;
-  country: "GB" | "ZA";
+  country: "GB";
   timezone: string;
   address: string | null;
   phone: string | null;

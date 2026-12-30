@@ -3,7 +3,7 @@
 **Draft — have a lawyer review before use.** This is not legal advice.
 
 Between **[Clinic]** (controller / responsible party) and **FloeAI** (processor / operator).
-Applies UK GDPR and, for South African clinics, POPIA.
+Applies UK GDPR.
 
 1. **Subject.** FloeAI provides WhatsApp appointment booking, reminders, a waiting list and a staff dashboard, for as long as
    the service agreement lasts.

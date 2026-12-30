@@ -22,6 +22,6 @@ describe("time formatting", () => {
   });
 
   it("gives the local calendar date", () => {
-    expect(localDate(new Date("2027-01-04T23:30:00Z"), "Africa/Johannesburg")).toBe("2027-01-05");
+    expect(localDate(new Date("2027-07-04T23:30:00Z"), "Europe/London")).toBe("2027-07-05");
   });
 });

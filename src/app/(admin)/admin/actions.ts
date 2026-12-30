@@ -26,8 +26,7 @@ const done = (): AdminResult => {
 const newClinic = z.object({
   name: z.string().trim().min(1, "Enter the clinic's name").max(100),
   slug: z.string().trim().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Web address: lower-case letters, numbers and hyphens only").max(50),
-  country: z.enum(["GB", "ZA"]),
-  ownerEmail: z.string().trim().toLowerCase().pipe(z.email("Enter the owner's email address")),
+  ownerEmail: z.string().trim().toLowerCase().pipe(z.email("Enter the login email address")),
 });
 
 export async function createClinic(input: z.input<typeof newClinic>): Promise<AdminResult & { id?: string }> {
@@ -35,14 +34,13 @@ export async function createClinic(input: z.input<typeof newClinic>): Promise<Ad
   const parsed = newClinic.safeParse(input);
   if (!parsed.success) return { ok: false, error: first(parsed.error) };
   const d = parsed.data;
-  const timezone = d.country === "ZA" ? "Africa/Johannesburg" : "Europe/London";
   const info = { opening_hours: "Mon–Fri, 9am–5pm" };
 
   let clinicId: string;
   try {
     clinicId = await asUser(admin.id, async (tx) => {
       const [c] = await tx`insert into clinics (name, slug, country, timezone, info)
-        values (${d.name}, ${d.slug}, ${d.country}, ${timezone}, ${tx.json(info)}) returning id`;
+        values (${d.name}, ${d.slug}, 'GB', 'Europe/London', ${tx.json(info)}) returning id`;
       await audit(tx, { clinicId: c.id, userId: admin.id, action: "update_settings", target: "clinic_created" });
       return c.id as string;
     });
@@ -56,7 +54,7 @@ export async function createClinic(input: z.input<typeof newClinic>): Promise<Ad
     await asUser(admin.id, (tx) => addMember(tx, clinicId, userId, "owner"));
   } catch (e) {
     console.error("owner invite failed", e);
-    return { ok: true, id: clinicId, warning: "Clinic created, but the owner's invitation could not be sent. Invite them from the clinic's Settings." };
+    return { ok: true, id: clinicId, warning: "Clinic created, but the invitation could not be sent. Invite them from the clinic's Settings." };
   }
   return { ok: true, id: clinicId };
 }
@@ -93,7 +91,7 @@ export async function sendTestMessage(clinicId: string, toPhone: string): Promis
     return await asUser(admin.id, async (tx): Promise<AdminResult> => {
       const clinic = await getClinic(tx, clinicId);
       if (!clinic.wa_phone_number_id || !clinic.wa_access_token_encrypted) return { ok: false, error: "Connect a WhatsApp number first" };
-      const phone = normalisePhone(toPhone, clinic.country);
+      const phone = normalisePhone(toPhone);
       if (!phone) return { ok: false, error: "Enter a valid phone number" };
       const [contact] = await tx`insert into contacts (clinic_id, phone) values (${clinicId}, ${phone})
         on conflict (clinic_id, phone) do update set is_simulator = false returning id, phone, opted_out`;
@@ -147,18 +145,17 @@ export async function setChannelMode(clinicId: string, mode: "simulator" | "what
   return result;
 }
 
-export async function upsertRate(country: "GB" | "ZA", category: "service" | "utility" | "marketing", usd: number, effectiveFrom: string): Promise<AdminResult> {
+export async function upsertRate(category: "service" | "utility" | "marketing", usd: number, effectiveFrom: string): Promise<AdminResult> {
   const admin = await requirePlatformAdmin();
   const parsed = z.object({
-    country: z.enum(["GB", "ZA"]),
     category: z.enum(["service", "utility", "marketing"]),
     usd: z.number("Enter a price").min(0, "Price can't be negative").max(10, "Price looks too high"),
     effectiveFrom: z.iso.date("Choose a date"),
-  }).safeParse({ country, category, usd, effectiveFrom });
+  }).safeParse({ category, usd, effectiveFrom });
   if (!parsed.success) return { ok: false, error: first(parsed.error) };
   const d = parsed.data;
   await asUser(admin.id, (tx) => tx`insert into message_rates (country, category, usd_per_message, effective_from)
-    values (${d.country}, ${d.category}, ${d.usd}, ${d.effectiveFrom})
+    values ('GB', ${d.category}, ${d.usd}, ${d.effectiveFrom})
     on conflict (country, category, effective_from) do update set usd_per_message = excluded.usd_per_message`);
   return done();
 }

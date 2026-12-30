@@ -71,11 +71,6 @@ describe("getFreeSlots", () => {
     expect(new Set(s.map(Number)).size).toBe(s.length);
     expect(s.every((d, i) => i === 0 || d > s[i - 1])).toBe(true);
   });
-
-  it("uses Johannesburg time for South African clinics", () => {
-    const s = getFreeSlots({ ...base, tz: "Africa/Johannesburg", now: new Date("2027-01-04T05:00:00Z") });
-    expect(s[0].toISOString()).toBe("2027-01-04T07:00:00.000Z");
-  });
 });
 
 describe("getDaysWithSlots", () => {

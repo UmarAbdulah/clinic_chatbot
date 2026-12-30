@@ -66,7 +66,7 @@ export async function staffBook(slug: string, input: z.input<typeof bookingInput
   const parsed = bookingInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const d = parsed.data;
-  const phone = normalisePhone(d.phone, clinic.country);
+  const phone = normalisePhone(d.phone);
   if (!phone) return { ok: false, error: "Enter a valid phone number" };
   const now = new Date();
 

@@ -1,7 +1,7 @@
 # FloeAI Clinic Automation — Design
 
 Date: 2026-12-28
-Status: draft for approval (v2 — UK + South Africa, no AI)
+Status: draft for approval (v2 — no AI; UK only since 2026-12-30)
 
 ## 1. Intent and why
 
@@ -22,8 +22,8 @@ Success:
 
 ## 2. Market
 
-- **First markets: United Kingdom and South Africa.** English-speaking, heavy
-  WhatsApp use, GDPR-style privacy law (UK GDPR / POPIA), strong currencies.
+- **Market: United Kingdom only.** English-speaking, heavy
+  WhatsApp use, GDPR-style privacy law (UK GDPR), strong currency.
 - **English only.** No other languages in v1.
 - Not targeted in v1: US (WhatsApp not HIPAA-compliant), UAE/Gulf (health data must
   stay in-country), non-English Europe/LatAm (needs translation — later).
@@ -44,7 +44,7 @@ Success:
 6. **FloeAI admin panel** to create clinics, connect WhatsApp, and see usage.
 7. **Built-in WhatsApp simulator** using the exact same bot engine, for demos and
    testing without Meta.
-8. **Privacy compliance basics** for UK GDPR / POPIA: consent records, opt-out,
+8. **Privacy compliance basics** for UK GDPR: consent records, opt-out,
    patient data export and deletion, retention, audit log, EU/UK hosting.
 
 ## 4. Non-goals (v1)
@@ -83,7 +83,7 @@ Success:
 - Meta charges per **delivered message sent by the clinic**. Since 1 Oct 2026 this
   includes bot replies inside the 24 h window (after 1,000 free service messages a
   month) and utility templates. Patient messages to the clinic are free.
-- Rough rates: UK ≈ $0.022 per utility/service message, South Africa ≈ $0.0095.
+- Rough rates: UK ≈ $0.022 per utility/service message.
   Rates change; stored in a config table, not hard-coded.
 - **The clinic owns its WhatsApp Business Account and pays Meta directly.** FloeAI
   charges only its software fee.
@@ -93,7 +93,7 @@ Success:
 - Webhook: verify token + `X-Hub-Signature-256` check; idempotent (dedupe by
   message id) because Meta retries.
 
-### Privacy (UK GDPR / POPIA)
+### Privacy (UK GDPR)
 - Appointment data with a clinic name counts as health-related personal data
   (special category under GDPR). Handled as: data minimisation, consent, EU/UK
   hosting, access control, audit, retention, export/delete.
@@ -128,8 +128,7 @@ Owner picked **A**.
 All clinic tables carry `clinic_id`; RLS limits rows to that clinic's members.
 Webhook and cron use the service role and always filter by clinic.
 
-- `clinics` — name, slug, country (`GB` | `ZA`), timezone (`Europe/London` /
-  `Africa/Johannesburg`), address, phone, channel_mode (`simulator` | `whatsapp`),
+- `clinics` — name, slug, country (`GB`), timezone (`Europe/London`), address, phone, channel_mode (`simulator` | `whatsapp`),
   wa_phone_number_id, wa_business_account_id, wa_access_token_encrypted,
   reminder_offsets_minutes (default `{1440,120}`), waitlist_offer_cutoff_minutes
   (default 60), booking_horizon_days (default 14), info (jsonb: address, opening
@@ -304,7 +303,7 @@ pg_cron → Meta webhook → templates), template texts, DPA template + privacy 
 ## 9. Decided by the owner
 - FloeAI product for many clinics. No voice. One Next.js app.
 - No AI — fixed options only.
-- English only; markets UK + South Africa.
+- English only; market: UK only.
 - Staff-booked patients get reminders when reception ticks consent.
 - Family bookings (one number, several patients).
 - Clinic pays its own WhatsApp bill; FloeAI charges a software fee.

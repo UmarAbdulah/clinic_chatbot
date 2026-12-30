@@ -18,7 +18,7 @@ export default async function SettingsPage({ params }: PageProps<"/c/[slug]/sett
   return (
     <SettingsBoard
       slug={slug}
-      facts={{ country: clinic.country === "ZA" ? "South Africa" : "United Kingdom", timezone: clinic.timezone, live: clinic.channel_mode === "whatsapp" }}
+      facts={{ timezone: clinic.timezone, live: clinic.channel_mode === "whatsapp" }}
       profile={{ name: clinic.name, address: clinic.address ?? "", phone: clinic.phone ?? "" }}
       rules={{
         reminderHours: clinic.reminder_offsets_minutes.map((m) => Math.round((m / 60) * 100) / 100),

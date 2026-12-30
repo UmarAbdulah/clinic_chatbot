@@ -105,7 +105,7 @@ function SaveBar({ label, dirty, save }: { label: string; dirty: boolean; save: 
 
 export function SettingsBoard({ slug, facts, profile, rules, doctors, members }: {
   slug: string;
-  facts: { country: string; timezone: string; live: boolean };
+  facts: { timezone: string; live: boolean };
   profile: Profile; rules: Rules; doctors: SettingsDoctor[]; members: Member[];
 }) {
   const [section, setSection] = useState<Section>("clinic");
@@ -150,7 +150,7 @@ export function SettingsBoard({ slug, facts, profile, rules, doctors, members }:
               <span aria-hidden className={`size-2 rounded-full motion-safe:animate-pulse ${facts.live ? "bg-teal-300" : "bg-amber-300"}`} />
               WhatsApp {facts.live ? "live" : "demo mode"}
             </li>
-            <li className="rounded-full bg-white/10 px-3 py-1">{facts.country}</li>
+            <li className="rounded-full bg-white/10 px-3 py-1">United Kingdom</li>
             <li className="rounded-full bg-white/10 px-3 py-1">{facts.timezone}</li>
           </ul>
         </header>
@@ -176,7 +176,7 @@ export function SettingsBoard({ slug, facts, profile, rules, doctors, members }:
                   <Text label="Clinic name" value={p.name} onChange={(name) => setP({ ...p, name })} />
                   <Text label="Address" value={p.address} onChange={(address) => setP({ ...p, address })} />
                   <Text label="Phone" value={p.phone} onChange={(phone) => setP({ ...p, phone })} />
-                  <p className="text-xs text-muted-foreground">Country, time zone and the WhatsApp connection are managed by FloeAI.</p>
+                  <p className="text-xs text-muted-foreground">Time zone and the WhatsApp connection are managed by FloeAI.</p>
                 </div>
               </Card>
               <SaveBar label="Save details" dirty={profileDirty} save={() => updateClinicProfile(slug, p)} />

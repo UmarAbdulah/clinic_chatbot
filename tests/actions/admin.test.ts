@@ -40,28 +40,28 @@ const creds = { phoneNumberId: "1234567890", wabaId: "999", token: "EAAG-secret-
 describe("admin actions", () => {
   it("are closed to everyone else, including clinic owners", async () => {
     loginAs(owner);
-    await expect(createClinic({ name: "X", slug: "x", country: "GB", ownerEmail: "a@b.co" })).rejects.toThrow();
+    await expect(createClinic({ name: "X", slug: "x", ownerEmail: "a@b.co" })).rejects.toThrow();
     await expect(connectWhatsApp(clinic.id, creds)).rejects.toThrow();
     await expect(sendTestMessage(clinic.id, "+447700900123")).rejects.toThrow();
     await expect(setTemplate(clinic.id, "reminder", "x", true)).rejects.toThrow();
     await expect(setChannelMode(clinic.id, "whatsapp")).rejects.toThrow();
-    await expect(upsertRate("GB", "utility", 1, "2027-01-01")).rejects.toThrow();
+    await expect(upsertRate("utility", 1, "2027-01-01")).rejects.toThrow();
     expect((await row()).wa_phone_number_id).toBeNull();
   });
 
-  it("creates a South African clinic with its timezone and invites the owner", async () => {
-    const r = await createClinic({ name: "Cape Smiles", slug: "cape-smiles", country: "ZA", ownerEmail: "Boss@Cape.test" });
+  it("creates a UK clinic on London time and invites the owner", async () => {
+    const r = await createClinic({ name: "Leeds Smiles", slug: "leeds-smiles", ownerEmail: "Boss@Leeds.test" });
     expect(r).toMatchObject({ ok: true });
     const c = await row((r as { id: string }).id);
-    expect([c.country, c.timezone, c.channel_mode]).toEqual(["ZA", "Africa/Johannesburg", "simulator"]);
+    expect([c.country, c.timezone, c.channel_mode]).toEqual(["GB", "Europe/London", "simulator"]);
     expect(c.info).toHaveProperty("opening_hours");
     const [m] = await q((tx) => tx`select u.email, m.role from clinic_members m join auth.users u on u.id = m.user_id where m.clinic_id = ${c.id}`);
-    expect({ ...m }).toEqual({ email: "boss@cape.test", role: "owner" });
+    expect({ ...m }).toEqual({ email: "boss@leeds.test", role: "owner" });
   });
 
   it("refuses a web address that is taken or malformed", async () => {
-    expect(await createClinic({ name: "Two", slug: "sunrise", country: "GB", ownerEmail: "a@b.co" })).toMatchObject({ ok: false, error: expect.stringMatching(/taken/i) });
-    expect(await createClinic({ name: "Two", slug: "Bad Slug!", country: "GB", ownerEmail: "a@b.co" })).toMatchObject({ ok: false });
+    expect(await createClinic({ name: "Two", slug: "sunrise", ownerEmail: "a@b.co" })).toMatchObject({ ok: false, error: expect.stringMatching(/taken/i) });
+    expect(await createClinic({ name: "Two", slug: "Bad Slug!", ownerEmail: "a@b.co" })).toMatchObject({ ok: false });
   });
 
   it("stores the WhatsApp token encrypted and clears the disconnected flag", async () => {
@@ -105,11 +105,11 @@ describe("admin actions", () => {
   });
 
   it("saves a new message rate", async () => {
-    expect(await upsertRate("GB", "utility", 0.03, "2027-03-01")).toEqual({ ok: true });
-    expect(await upsertRate("GB", "utility", 0.031, "2027-03-01")).toEqual({ ok: true });
+    expect(await upsertRate("utility", 0.03, "2027-03-01")).toEqual({ ok: true });
+    expect(await upsertRate("utility", 0.031, "2027-03-01")).toEqual({ ok: true });
     const rows = await q((tx) => tx`select usd_per_message::float8 as usd from message_rates`);
     expect(rows.map((r: any) => r.usd)).toEqual([0.031]);
-    expect(await upsertRate("GB", "utility", -1, "2027-03-01")).toMatchObject({ ok: false });
+    expect(await upsertRate("utility", -1, "2027-03-01")).toMatchObject({ ok: false });
   });
 
   it("overview counts this month's messages and appointments per clinic", async () => {

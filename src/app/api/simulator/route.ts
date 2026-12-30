@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   const p = new URL(request.url).searchParams;
   const clinic = await clinicFor(p.get("slug") ?? "");
   if (clinic instanceof Response) return clinic;
-  const phone = normalisePhone(p.get("phone") ?? "", clinic.country);
+  const phone = normalisePhone(p.get("phone") ?? "");
   if (!phone) return fail(400, BAD_PHONE);
   return guard(async () => Response.json({ messages: await simulatorHistory(clinic, phone) }));
 }
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   if ("action" in req && req.action === "run_reminders") {
     return Response.json(await simulatorRunReminders(clinic, new Date()));
   }
-  const phone = normalisePhone((req as { phone: string }).phone, clinic.country);
+  const phone = normalisePhone((req as { phone: string }).phone);
   if (!phone) return fail(400, BAD_PHONE);
   return guard(async () => {
     if ("action" in req) {

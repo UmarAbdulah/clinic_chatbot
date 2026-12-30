@@ -1,6 +1,6 @@
 # FloeAI Clinic
 
-WhatsApp booking, reminders and smart waitlist for clinics (UK + South Africa). One Next.js app + Supabase.
+WhatsApp booking, reminders and smart waitlist for clinics (UK). One Next.js app + Supabase.
 
 - Design: `docs/specs/2026-12-28-clinic-automation-design.md`
 - Build plan: `docs/superpowers/plans/2026-12-28-clinic-automation.md`

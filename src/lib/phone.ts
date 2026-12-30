@@ -1,6 +1,6 @@
-/** Turns what a person types into E.164 (+447700900123), or null if it isn't a plausible number. */
-export function normalisePhone(raw: string, country: "GB" | "ZA"): string | null {
-  const code = country === "GB" ? "44" : "27";
+/** Turns what a person types into E.164 (+447700900123), or null if it isn't a plausible number. Local numbers are UK ones. */
+export function normalisePhone(raw: string): string | null {
+  const code = "44";
   const cleaned = raw.replace(/\(0\)/g, "").replace(/[\s\-.()]/g, "");
   if (!/^\+?\d+$/.test(cleaned)) return null;
   let digits: string;

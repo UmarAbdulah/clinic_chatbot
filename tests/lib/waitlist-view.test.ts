@@ -15,8 +15,8 @@ describe("waitlist view", () => {
     const now = new Date("2026-03-10T09:00:00Z");
     expect(waited(new Date("2026-03-10T08:00:00Z"), "Europe/London", now)).toBe("Joined today");
     expect(waited(new Date("2026-03-09T23:00:00Z"), "Europe/London", now)).toBe("Waiting 1 day");
-    // 23:00 UTC is already the 10th in Johannesburg
-    expect(waited(new Date("2026-03-09T23:00:00Z"), "Africa/Johannesburg", now)).toBe("Joined today");
+    // 23:30 UTC in summer is already the next day in London
+    expect(waited(new Date("2026-07-09T23:30:00Z"), "Europe/London", new Date("2026-07-10T09:00:00Z"))).toBe("Joined today");
     expect(waited(new Date("2026-03-04T10:00:00Z"), "Europe/London", now)).toBe("Waiting 6 days");
   });
 
