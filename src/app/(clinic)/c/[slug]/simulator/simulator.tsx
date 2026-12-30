@@ -97,7 +97,7 @@ export function Simulator({ slug, defaultPhone }: { slug: string; defaultPhone: 
             disabled={busy}
             onClick={async () => {
               const r = await post({ action: "run_reminders" });
-              if (r) toast.success(r.sent ? `Sent ${r.sent} reminder(s)` : "No reminders waiting for demo numbers");
+              if (r) toast.success(r.sent ? `Sent ${r.sent} reminder(s)` : "No reminders waiting for test numbers");
             }}
           >
             Run reminders now

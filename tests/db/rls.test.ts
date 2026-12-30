@@ -32,10 +32,10 @@ describe("row level security", () => {
     expect(res.count).toBe(0);
   });
 
-  it("platform admin sees all clinics", async () => {
+  it("platform admin sees all clinics, but not their patients", async () => {
     const s = await twoClinics();
-    const rows = await asUser(s.admin.id, (tx) => tx`select id from patients`);
-    expect(rows).toHaveLength(2);
+    expect(await asUser(s.admin.id, (tx) => tx`select id from clinics`)).toHaveLength(2);
+    expect(await asUser(s.admin.id, (tx) => tx`select id from patients`)).toHaveLength(0);
   });
 
   it("non-member sees nothing", async () => {

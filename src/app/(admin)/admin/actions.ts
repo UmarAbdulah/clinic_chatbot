@@ -3,9 +3,8 @@
 // FloeAI staff only. Every export checks that before doing anything.
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requirePlatformAdmin } from "@/lib/auth";
-import { asUser } from "@/lib/db";
-import { deliver } from "@/lib/channels/deliver";
+import { isPlatformAdmin as isAdminAccount, requirePlatformAdmin } from "@/lib/auth";
+import { asService, asUser } from "@/lib/db";
 import { whatsappChannel, WhatsAppError } from "@/lib/channels/whatsapp";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { addMember, findOrInviteUser } from "@/lib/members";
@@ -36,11 +35,26 @@ export async function createClinic(input: z.input<typeof newClinic>): Promise<Ad
   const d = parsed.data;
   const info = { opening_hours: "Mon–Fri, 9am–5pm" };
 
+  const [taken] = await asUser(admin.id, (tx) => tx`select 1 from clinics where slug = ${d.slug}`);
+  if (taken) return { ok: false, error: "That web address is already taken" };
+
+  // Invite first: an admin cannot add a login later, so never leave a clinic without one.
+  let userId: string;
+  try {
+    userId = await findOrInviteUser(d.ownerEmail);
+  } catch (e) {
+    console.error("owner invite failed", e);
+    return { ok: false, error: "The invitation could not be sent, so nothing was created. Please try again." };
+  }
+  if (await isAdminAccount(userId)) return { ok: false, error: "That is a FloeAI admin account. Use the clinic's own email address." };
+
   let clinicId: string;
   try {
-    clinicId = await asUser(admin.id, async (tx) => {
+    // The one place an admin action writes a login: for a clinic made in this same transaction, so it holds no data.
+    clinicId = await asService(async (tx) => {
       const [c] = await tx`insert into clinics (name, slug, country, timezone, info)
         values (${d.name}, ${d.slug}, 'GB', 'Europe/London', ${tx.json(info)}) returning id`;
+      await addMember(tx, c.id, userId, "owner");
       await audit(tx, { clinicId: c.id, userId: admin.id, action: "update_settings", target: "clinic_created" });
       return c.id as string;
     });
@@ -49,13 +63,6 @@ export async function createClinic(input: z.input<typeof newClinic>): Promise<Ad
     throw e;
   }
   revalidatePath("/admin", "layout");
-  try {
-    const userId = await findOrInviteUser(d.ownerEmail);
-    await asUser(admin.id, (tx) => addMember(tx, clinicId, userId, "owner"));
-  } catch (e) {
-    console.error("owner invite failed", e);
-    return { ok: true, id: clinicId, warning: "Clinic created, but the invitation could not be sent. Invite them from the clinic's Settings." };
-  }
   return { ok: true, id: clinicId };
 }
 
@@ -83,30 +90,36 @@ export async function connectWhatsApp(clinicId: string, input: z.input<typeof co
   return done();
 }
 
-/** Sends a plain message over the clinic's real number, whatever mode the clinic is in. */
+/**
+ * Sends a plain message over the clinic's real number, whatever mode the clinic is in.
+ * It is deliberately not recorded as a contact or message: those are patient data.
+ */
 export async function sendTestMessage(clinicId: string, toPhone: string): Promise<AdminResult> {
   const admin = await requirePlatformAdmin();
   if (!id.safeParse(clinicId).success) return { ok: false, error: "Clinic not found" };
+  const clinic = await asUser(admin.id, (tx) => getClinic(tx, clinicId));
+  if (!clinic.wa_phone_number_id || !clinic.wa_access_token_encrypted) return { ok: false, error: "Connect a WhatsApp number first" };
+  const phone = normalisePhone(toPhone);
+  if (!phone) return { ok: false, error: "Enter a valid phone number" };
+  // Server-side check only, so that opting out is still honoured. Nothing about the person is returned.
+  const [optedOut] = await asService((tx) => tx`select 1 from contacts where clinic_id = ${clinicId} and phone = ${phone} and opted_out`);
+  if (optedOut) return { ok: false, error: "That number can't receive test messages" };
+
+  const channel = whatsappChannel({ phoneNumberId: clinic.wa_phone_number_id, token: decryptSecret(clinic.wa_access_token_encrypted) });
   try {
-    return await asUser(admin.id, async (tx): Promise<AdminResult> => {
-      const clinic = await getClinic(tx, clinicId);
-      if (!clinic.wa_phone_number_id || !clinic.wa_access_token_encrypted) return { ok: false, error: "Connect a WhatsApp number first" };
-      const phone = normalisePhone(toPhone);
-      if (!phone) return { ok: false, error: "Enter a valid phone number" };
-      const [contact] = await tx`insert into contacts (clinic_id, phone) values (${clinicId}, ${phone})
-        on conflict (clinic_id, phone) do update set is_simulator = false returning id, phone, opted_out`;
-      if (contact.opted_out) return { ok: false, error: "That number has opted out" };
-      const channel = whatsappChannel({ phoneNumberId: clinic.wa_phone_number_id, token: decryptSecret(clinic.wa_access_token_encrypted) });
-      await deliver(tx, clinic, { id: contact.id, phone }, [{ kind: "text", body: "FloeAI test message ✅" }], channel);
-      return { ok: true };
-    });
+    await channel.send(phone, { kind: "text", body: "FloeAI test message ✅" }, {});
   } catch (e) {
     if (!(e instanceof WhatsAppError)) throw e;
-    revalidatePath("/admin", "layout");
-    if (e.code === 190) return { ok: false, error: "Meta rejected the access token. Create a new one and save it again." };
+    if (e.code === 190) {
+      await asUser(admin.id, (tx) => tx`update clinics set wa_token_invalid = true where id = ${clinicId}`);
+      revalidatePath("/admin", "layout");
+      return { ok: false, error: "Meta rejected the access token. Create a new one and save it again." };
+    }
     if (e.code === 131047) return { ok: false, error: "Outside the 24 hours window: message this number first from your phone, then try again." };
     return { ok: false, error: e.message };
   }
+  await asUser(admin.id, (tx) => audit(tx, { clinicId, userId: admin.id, action: "update_settings", target: "test_message" }));
+  return done();
 }
 
 export async function setTemplate(clinicId: string, purpose: (typeof purposes)[number], name: string, approved: boolean, language = "en_GB"): Promise<AdminResult> {

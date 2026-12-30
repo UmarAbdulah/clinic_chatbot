@@ -7,7 +7,7 @@ To try the product first, without any accounts, see "Run it on your computer" in
 
 1. Create a project at supabase.com. Region: **London (eu-west-2)**. Save the database password.
 2. **SQL Editor**: run each file in `supabase/migrations/` in number order (0001 first).
-   **Check:** *Table Editor* shows `clinics`, `appointments`, `messages` and the rest; `message_rates` has 4 rows.
+   **Check:** *Table Editor* shows `clinics`, `appointments`, `messages` and the rest; `message_rates` has 2 rows.
 3. **Project Settings → Data API: turn the Data API off.** The app talks to the database directly and only uses Supabase for logins.
    **Check:** opening `https://<project>.supabase.co/rest/v1/clinics?apikey=<anon key>` does not return data.
 4. **Authentication → Sign In / Providers:** turn **off** "Allow new users to sign up". Accounts are created by invitation only.

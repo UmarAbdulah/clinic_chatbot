@@ -117,7 +117,8 @@ Owner picked **A**.
 ## 8. The design
 
 ### 8.1 Roles
-- **FloeAI admin** — all clinics.
+- **FloeAI admin** — creates and connects clinics and sees totals only. No access to patient data, dashboards or
+  clinic logins (enforced in the database). The first login is created with the clinic; the clinic manages its team.
 - **Clinic team** — one level of access for everyone at a clinic: schedule, shifts,
   patients, waitlist, conversations, settings, team logins, data requests.
   (Changed 2026-12-30: the separate owner and staff roles were removed.)

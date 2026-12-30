@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { animate, motion } from "motion/react";
-import { ArrowUpRight, Rocket, TriangleAlert, Wrench } from "lucide-react";
+import { Lock, Rocket, TriangleAlert, Wrench } from "lucide-react";
 import { gradient, initials } from "@/components/patients/shared";
 import { blip } from "@/lib/dashboard/admin-view";
 
@@ -39,7 +39,7 @@ function Radar({ clinics }: { clinics: FleetClinic[] }) {
           const p = blip(i, ring(live).length, live);
           return (
             <motion.div key={c.id} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3 + i * 0.1, type: "spring" }} className="absolute -mt-4 -ml-4" style={{ left: `${p.x}%`, top: `${p.y}%` }}>
-              <Link href={`/admin/clinics/${c.id}`} title={c.name} aria-label={`${c.name}, ${c.live ? "live" : "demo"}${trouble(c) ? ", needs attention" : ""}`}
+              <Link href={`/admin/clinics/${c.id}`} title={c.name} aria-label={`${c.name}, ${c.live ? "live" : "not live"}${trouble(c) ? ", needs attention" : ""}`}
                 className={`grid size-8 place-items-center rounded-full text-[0.65rem] font-extrabold text-[#0b1f33] outline-none hover:scale-125 focus-visible:ring-3 focus-visible:ring-white ${trouble(c) ? "bg-rose-400 motion-safe:animate-pulse" : c.live ? "bg-teal-300 shadow-[0_0_14px_#5eead4]" : "bg-amber-300 shadow-[0_0_10px_#fcd34d]"}`}>
                 {initials(c.name)}
               </Link>
@@ -56,7 +56,7 @@ export function Fleet({ clinics }: { clinics: FleetClinic[] }) {
   const sum = (k: "messages" | "appointments" | "estimatedUsd") => clinics.reduce((n, c) => n + c[k], 0);
   const figures = [
     ["Live clinics", clinics.filter((c) => c.live).length, false, "from-teal-300 to-cyan-400"],
-    ["In demo", clinics.filter((c) => !c.live).length, false, "from-amber-200 to-orange-400"],
+    ["Not live yet", clinics.filter((c) => !c.live).length, false, "from-amber-200 to-orange-400"],
     ["Messages this month", sum("messages"), false, "from-violet-300 to-fuchsia-400"],
     ["Appointments this month", sum("appointments"), false, "from-sky-300 to-indigo-400"],
     ["Est. Meta cost", sum("estimatedUsd"), true, "from-rose-300 to-pink-400"],
@@ -76,7 +76,8 @@ export function Fleet({ clinics }: { clinics: FleetClinic[] }) {
               </motion.div>
             ))}
           </dl>
-          <p className="mt-4 text-xs text-slate-300">Radar: inner ring is live (teal), outer ring is demo (amber), red needs attention.</p>
+          <p className="mt-4 text-xs text-slate-300">Radar: inner ring is live (teal), outer ring is not live yet (amber), red needs attention.</p>
+          <p className="mt-2 flex items-center gap-2 text-xs text-slate-300"><Lock aria-hidden className="size-3.5 shrink-0 text-teal-300" />You see totals only. Patient data is private to each clinic.</p>
         </div>
         <Radar clinics={clinics} />
       </header>
@@ -92,7 +93,7 @@ export function Fleet({ clinics }: { clinics: FleetClinic[] }) {
             <div className={`relative h-20 bg-gradient-to-br ${gradient(c.name)}`}>
               <span className={`absolute top-3 right-3 flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold ${c.live ? "bg-white text-teal-800" : "bg-[#0b1f33] text-amber-300"}`}>
                 {c.live ? <span aria-hidden className="size-2 rounded-full bg-teal-500 motion-safe:animate-pulse" /> : <Rocket aria-hidden className="size-3" />}
-                {c.live ? "Live" : "Demo"}
+                {c.live ? "Live" : "Not live"}
               </span>
               <span aria-hidden className={`absolute -bottom-7 left-4 grid size-16 place-items-center rounded-2xl bg-gradient-to-br text-xl font-extrabold text-white ring-4 ring-white ${gradient(c.name)}`}>{initials(c.name)}</span>
             </div>
@@ -108,10 +109,7 @@ export function Fleet({ clinics }: { clinics: FleetClinic[] }) {
                   </div>
                 ))}
               </dl>
-              <div className="grid grid-cols-2 gap-2">
-                <Link href={`/admin/clinics/${c.id}`} className="flex h-11 items-center justify-center gap-1 rounded-xl border text-sm font-bold text-[#0b1f33] hover:bg-slate-50"><Wrench aria-hidden className="size-4" />Set up</Link>
-                <Link href={`/c/${c.slug}`} className="flex h-11 items-center justify-center gap-1 rounded-xl bg-[#0b1f33] text-center text-sm font-bold text-white hover:bg-[#12304d]">Open dashboard<ArrowUpRight aria-hidden className="size-4 shrink-0" /></Link>
-              </div>
+              <Link href={`/admin/clinics/${c.id}`} className="flex h-11 items-center justify-center gap-1 rounded-xl bg-[#0b1f33] text-sm font-bold text-white hover:bg-[#12304d]"><Wrench aria-hidden className="size-4" />Set up</Link>
             </div>
           </motion.article>
         ))}

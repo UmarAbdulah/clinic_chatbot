@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import { Check, Rocket } from "lucide-react";
 import { reached } from "@/lib/dashboard/admin-view";
 
-/** The four steps from demo to live, with a rocket at the furthest one reached. */
+/** The four steps to going live, with a rocket at the furthest one reached. */
 export function LaunchPath({ steps }: { steps: [string, boolean][] }) {
   const at = reached(steps.map(([, done]) => done));
   const done = steps.filter(([, d]) => d).length;

@@ -7,7 +7,7 @@ import { motion } from "motion/react";
 import { DropdownMenu } from "radix-ui";
 import {
   Bell, CalendarDays, ChartNoAxesColumn, CircleUserRound, Clock, House, ListChecks, LogOut, Menu, MessageCircle,
-  PanelLeftClose, PanelLeftOpen, Settings, ShieldCheck, Smartphone, Users,
+  PanelLeftClose, PanelLeftOpen, Settings, Smartphone, Users,
 } from "lucide-react";
 import { signOut } from "@/app/(auth)/login/actions";
 import { CalmMotion } from "@/components/motion";
@@ -55,9 +55,7 @@ function write(closed: boolean) {
 export type ShellProps = {
   slug: string;
   clinicName: string;
-  demo: boolean;
   email: string;
-  isAdmin: boolean;
   waiting: number;
   children: ReactNode;
 };
@@ -122,13 +120,13 @@ function Brand({ name }: { name: string }) {
 }
 
 /** Who is signed in, at the foot of the sidebar. */
-function Me({ email, isAdmin }: { email: string; isAdmin: boolean }) {
+function Me({ email }: { email: string }) {
   return (
     <div className="mt-auto flex items-center gap-3 rounded-2xl bg-white/5 p-2 ring-1 ring-white/10">
       <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-teal-300 to-violet-400 text-sm font-extrabold text-[#0b1f33] uppercase">{email[0]}</span>
       <span className="min-w-0 leading-tight">
         <span className="block truncate text-xs font-semibold">{email}</span>
-        <span className="block text-xs text-slate-400">{isAdmin ? "FloeAI admin" : "Clinic team"}</span>
+        <span className="block text-xs text-slate-400">Clinic team</span>
       </span>
     </div>
   );
@@ -156,7 +154,7 @@ export function AppShell({ children, ...p }: ShellProps) {
           <div className="flex h-full w-60 flex-col gap-4 overflow-y-auto px-3 py-4">
             <Brand name={p.clinicName} />
             <Links slug={p.slug} waiting={p.waiting} group="side" />
-            <Me email={p.email} isAdmin={p.isAdmin} />
+            <Me email={p.email} />
           </div>
         </aside>
 
@@ -171,7 +169,7 @@ export function AppShell({ children, ...p }: ShellProps) {
                   <Brand name={p.clinicName} />
                 </DialogTitle>
                 <Links slug={p.slug} waiting={p.waiting} group="drawer" onNavigate={() => setMenu(false)} />
-                <Me email={p.email} isAdmin={p.isAdmin} />
+                <Me email={p.email} />
               </DialogContent>
             </Dialog>
 
@@ -180,7 +178,6 @@ export function AppShell({ children, ...p }: ShellProps) {
             </button>
 
             <p className={cn("truncate text-sm font-semibold", !closed && "md:hidden")}>{p.clinicName}</p>
-            {p.demo && <span className="rounded-md border bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground">Demo mode</span>}
 
             <Link href={`/c/${p.slug}/conversations?filter=needs-reply`} aria-label={p.waiting ? `${p.waiting} waiting for a reply` : "Messages: nobody is waiting"} className={cn(ICON_BUTTON, "ml-auto")}>
               <Bell aria-hidden className="size-[1.125rem]" />
@@ -200,14 +197,9 @@ export function AppShell({ children, ...p }: ShellProps) {
                 <DropdownMenu.Content align="end" sideOffset={6} className="z-50 w-60 rounded-xl border bg-popover p-1.5 shadow-lg data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0">
                   <DropdownMenu.Label className="px-2 py-1.5">
                     <span className="block truncate text-sm font-medium">{p.email}</span>
-                    <span className="block text-xs text-muted-foreground">{p.isAdmin ? "FloeAI admin" : "Clinic team"}</span>
+                    <span className="block text-xs text-muted-foreground">Clinic team</span>
                   </DropdownMenu.Label>
                   <DropdownMenu.Separator className="my-1 h-px bg-border" />
-                  {p.isAdmin && (
-                    <DropdownMenu.Item asChild className={ITEM}>
-                      <Link href="/admin"><ShieldCheck aria-hidden className="size-4" /> FloeAI admin</Link>
-                    </DropdownMenu.Item>
-                  )}
                   <DropdownMenu.Item className={ITEM} onSelect={() => void signOut()}>
                     <LogOut aria-hidden className="size-4" /> Sign out
                   </DropdownMenu.Item>

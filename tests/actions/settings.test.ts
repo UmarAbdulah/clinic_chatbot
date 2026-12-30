@@ -141,6 +141,15 @@ describe("staff", () => {
     expect(await members()).toContain("locum@elsewhere.test:staff");
   });
 
+  it("will not add a FloeAI admin account to the team", async () => {
+    await q(async (tx) => {
+      const a = await makeUser(tx, "admin@floeai.dev");
+      await tx`insert into platform_admins (user_id) values (${a.id})`;
+    });
+    expect(await inviteStaff("sunrise", "admin@floeai.dev")).toMatchObject({ ok: false, error: expect.stringMatching(/FloeAI/) });
+    expect(await members()).not.toContain("admin@floeai.dev:staff");
+  });
+
   it("does not let anyone remove themselves", async () => {
     expect(await removeStaff("sunrise", owner.id)).toMatchObject({ ok: false });
     expect(await members()).toContain("owner@sunrise.test:owner");

@@ -15,7 +15,7 @@ export const FREE_SERVICE_PER_MONTH = 1000;
  */
 export async function monthlyUsage(tx: Tx, clinicId: string, month: string): Promise<Usage> {
   const first = `${month}-01`;
-  const rows = await tx`
+  const rows = await tx<MessageCount[]>`
     select m.pricing_category as category, count(*)::int as total,
       (count(*) filter (where m.billable))::int as billable
     from messages m join clinics c on c.id = m.clinic_id
@@ -24,6 +24,14 @@ export async function monthlyUsage(tx: Tx, clinicId: string, month: string): Pro
       and m.created_at >= (${first}::date::timestamp at time zone c.timezone)
       and m.created_at < ((${first}::date + interval '1 month') at time zone c.timezone)
     group by 1`;
+  return priceUsage(tx, clinicId, month, rows);
+}
+
+export type MessageCount = { category: string; total: number; billable: number };
+
+/** Prices one month's message counts at the rates in force on its first day. */
+export async function priceUsage(tx: Tx, clinicId: string, month: string, rows: readonly MessageCount[]): Promise<Usage> {
+  const first = `${month}-01`;
   const rates = await tx`
     select distinct on (r.category) r.category, r.usd_per_message::float8 as usd
     from message_rates r join clinics c on c.country = r.country

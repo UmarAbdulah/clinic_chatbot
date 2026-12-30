@@ -148,7 +148,7 @@ export function SettingsBoard({ slug, facts, profile, rules, doctors, members }:
           <ul className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
             <li className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1">
               <span aria-hidden className={`size-2 rounded-full motion-safe:animate-pulse ${facts.live ? "bg-teal-300" : "bg-amber-300"}`} />
-              WhatsApp {facts.live ? "live" : "demo mode"}
+              WhatsApp {facts.live ? "live" : "not live yet"}
             </li>
             <li className="rounded-full bg-white/10 px-3 py-1">United Kingdom</li>
             <li className="rounded-full bg-white/10 px-3 py-1">{facts.timezone}</li>

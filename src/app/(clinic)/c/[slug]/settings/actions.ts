@@ -5,7 +5,7 @@ import postgres from "postgres";
 import { revalidatePath } from "next/cache";
 import { fromZonedTime } from "date-fns-tz";
 import { z } from "zod";
-import { requireClinicMember, type Membership } from "@/lib/auth";
+import { isPlatformAdmin, requireClinicMember, type Membership } from "@/lib/auth";
 import { asUser, type Tx } from "@/lib/db";
 import { addMember, findOrInviteUser } from "@/lib/members";
 import { audit } from "@/lib/privacy";
@@ -166,6 +166,7 @@ export async function inviteStaff(slug: string, email: string): Promise<Settings
     return { ok: false, error: "The invitation could not be sent. Please try again." };
   }
   if (userId === m.user.id) return { ok: false, error: "You are already on the team" };
+  if (await isPlatformAdmin(userId)) return { ok: false, error: "A FloeAI admin account can't join a clinic team" };
   return change(slug, z.string(), userId, "invite", (tx, id) => addMember(tx, m.clinic.id, id));
 }
 

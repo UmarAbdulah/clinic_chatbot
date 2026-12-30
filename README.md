@@ -21,7 +21,7 @@ npm run dev:local -- --reset      # start again with fresh demo data
 |---|---|---|
 | `owner@sunrise.test` | `demo1234` | Sunrise Clinic, including Settings |
 | `staff@sunrise.test` | `demo1234` | Front-desk view |
-| `admin@floeai.dev` | `demo1234` | FloeAI admin panel |
+| `admin@floeai.dev` | `demo1234` | FloeAI admin panel (cannot open clinic dashboards or patient data) |
 
 Open **Simulator** and type `hi`. To see a front-desk booking's confirmation there, say `hi` from that number first, then book it
 for the same number. Data is kept in `.local/`. Invitations are printed in the terminal.

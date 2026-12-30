@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Lock } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { asUser } from "@/lib/db";
 import { TEMPLATES } from "@/lib/templates";
@@ -17,8 +18,8 @@ export default async function AdminClinicPage({ params }: PageProps<"/admin/clin
       wa_access_token_encrypted is not null as has_token, wa_token_invalid from clinics where id = ${id}`;
     if (!clinic) return null;
     const templates = await tx`select purpose, name, language, approved from wa_templates where clinic_id = ${id}`;
-    const [tested] = await tx`select 1 from messages where clinic_id = ${id} and direction = 'out' and channel = 'whatsapp' limit 1`;
-    return { clinic, templates, tested: !!tested };
+    const [t] = await tx`select admin_test_sent(${id}) as ok`;
+    return { clinic, templates, tested: t.ok as boolean };
   });
   if (!data) notFound();
   const { clinic, templates, tested } = data;
@@ -33,9 +34,9 @@ export default async function AdminClinicPage({ params }: PageProps<"/admin/clin
           <div className="min-w-0">
             <Link href="/admin" className="text-sm text-teal-300 underline">← Clinics</Link>
             <h1 className="text-3xl font-extrabold tracking-tight break-words">{clinic.name}</h1>
-            <p className="text-sm font-semibold text-slate-300">{live ? "In orbit: patients are getting real messages" : "On the launch pad: demo mode"}</p>
+            <p className="text-sm font-semibold text-slate-300">{live ? "In orbit: patients are getting real messages" : "On the launch pad: not live yet"}</p>
           </div>
-          <Link className="flex h-11 items-center rounded-xl bg-white px-4 text-sm font-bold text-[#0b1f33] hover:bg-teal-100" href={`/c/${clinic.slug}`}>Open dashboard</Link>
+          <p className="flex items-center gap-2 rounded-xl border border-white/20 px-4 py-2 text-sm font-semibold"><Lock aria-hidden className="size-4 shrink-0 text-teal-300" />Patient data is private to the clinic</p>
         </div>
         <LaunchPath steps={[["Number connected", connected], ["Test message sent", tested], ["Templates approved", approved], ["Live", live]]} />
       </header>

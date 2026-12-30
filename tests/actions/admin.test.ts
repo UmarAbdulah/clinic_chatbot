@@ -1,18 +1,22 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import { asService } from "@/lib/db";
+import { asService, asUser } from "@/lib/db";
 import { decryptSecret } from "@/lib/crypto";
 import { clinicOverview } from "@/lib/dashboard/admin";
 import {
   connectWhatsApp, createClinic, sendTestMessage, setChannelMode, setTemplate, upsertRate,
 } from "@/app/(admin)/admin/actions";
+import { findMembership } from "@/lib/auth";
+import { GET as simulatorGet } from "@/app/api/simulator/route";
+import { GET as exportGet } from "@/app/(clinic)/c/[slug]/patients/[id]/export/route";
 import { loginAs } from "../auth-mock";
-import { resetDb, makeClinic, makeContact, makeUser, makeMember } from "../factories";
+import { resetDb, makeClinic, makeContact, makePatient, makeUser, makeMember } from "../factories";
 
 vi.mock("@/lib/supabase/server", () => import("../auth-mock"));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({
   inviteByEmail: async (email: string) => {
     const { asService } = await import("@/lib/db");
+    if (email.startsWith("bounce")) throw new Error("mail refused");
     const [u] = await asService((tx) => tx`insert into auth.users (email) values (${email}) returning id`);
     return u.id;
   },
@@ -88,20 +92,54 @@ describe("admin actions", () => {
     expect(await setChannelMode(clinic.id, "simulator")).toEqual({ ok: true });
   });
 
-  it("sends a test message through WhatsApp even while still in demo mode", async () => {
+  it("sends a test message through WhatsApp even before the clinic is live", async () => {
     const fetch = vi.fn(async () => Response.json({ messages: [{ id: "wamid.TEST" }] }));
     vi.stubGlobal("fetch", fetch);
     await connectWhatsApp(clinic.id, creds);
     expect(await sendTestMessage(clinic.id, "07700 900123")).toEqual({ ok: true });
     expect(fetch).toHaveBeenCalledOnce();
-    const [m] = await q((tx) => tx`select channel, wa_message_id from messages`);
-    expect({ ...m }).toEqual({ channel: "whatsapp", wa_message_id: "wamid.TEST" });
+    // It must not leave anything in the clinic's patient records.
+    expect(await q((tx) => tx`select 1 from contacts`)).toHaveLength(0);
+    expect(await q((tx) => tx`select 1 from messages`)).toHaveLength(0);
+    const [log] = await q((tx) => tx`select user_id, target from audit_log where target = 'test_message'`);
+    expect({ ...log }).toEqual({ user_id: admin.id, target: "test_message" });
   });
 
   it("explains Meta's refusal of a test message", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: { code: 131047, message: "Re-engagement message" } }, { status: 400 })));
     await connectWhatsApp(clinic.id, creds);
     expect(await sendTestMessage(clinic.id, "+447700900123")).toMatchObject({ ok: false, error: expect.stringMatching(/24 hours|message this number/i) });
+  });
+
+  it("sends no test message to a number that opted out, and notes a rejected token", async () => {
+    const fetch = vi.fn(async () => Response.json({ error: { code: 190, message: "bad token" } }, { status: 401 }));
+    vi.stubGlobal("fetch", fetch);
+    await connectWhatsApp(clinic.id, creds);
+    await q((tx) => makeContact(tx, clinic.id, { phone: "+447700900555", opted_out: true }));
+    expect(await sendTestMessage(clinic.id, "+447700900555")).toMatchObject({ ok: false });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await sendTestMessage(clinic.id, "+447700900123")).toMatchObject({ ok: false });
+    expect((await row()).wa_token_invalid).toBe(true);
+  });
+
+  it("cannot open a clinic's dashboard, simulator or patient export", async () => {
+    const patient = await q(async (tx) => makePatient(tx, (await makeContact(tx, clinic.id)).id));
+    expect(await findMembership(admin, "sunrise")).toBeNull();
+    expect(await findMembership(owner, "sunrise")).not.toBeNull();
+    expect((await simulatorGet(new Request("http://x/api/simulator?slug=sunrise&phone=%2B447700900123"))).status).toBe(404);
+    const res = await exportGet(new Request("http://x"), { params: Promise.resolve({ slug: "sunrise", id: patient.id }) });
+    expect(res.status).toBe(404);
+  });
+
+  it("will not make a FloeAI admin account a clinic's login", async () => {
+    expect(await createClinic({ name: "Mine", slug: "mine", ownerEmail: "Admin@floeai.dev" })).toMatchObject({ ok: false, error: expect.stringMatching(/admin account/i) });
+    expect(await q((tx) => tx`select 1 from clinics where slug = 'mine'`)).toHaveLength(0);
+  });
+
+  it("creates nothing if the invitation cannot be sent", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await createClinic({ name: "Nope", slug: "nope", ownerEmail: "bounce@x.test" })).toMatchObject({ ok: false });
+    expect(await q((tx) => tx`select 1 from clinics where slug = 'nope'`)).toHaveLength(0);
   });
 
   it("saves a new message rate", async () => {
@@ -119,7 +157,7 @@ describe("admin actions", () => {
       await tx`insert into messages (clinic_id, contact_id, direction, channel, type, status, pricing_category, billable, created_at)
         values (${clinic.id}, ${c.id}, 'out', 'whatsapp', 'template', 'delivered', 'utility', true, ${now})`;
     });
-    const [o] = await q((tx) => clinicOverview(tx, now));
+    const [o] = await asUser(admin.id, (tx) => clinicOverview(tx, now));
     expect(o).toMatchObject({ name: "Sunrise Clinic", messages: 1, appointments: 0 });
   });
 });

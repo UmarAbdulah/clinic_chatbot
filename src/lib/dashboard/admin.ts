@@ -1,5 +1,5 @@
 import type { Tx } from "../db";
-import { monthlyUsage } from "../cost";
+import { priceUsage, type MessageCount } from "../cost";
 import { localDate } from "../time";
 
 /** One row per clinic for the FloeAI overview: this month's messages, estimated Meta cost and appointments. */
@@ -8,12 +8,11 @@ export async function clinicOverview(tx: Tx, now: Date) {
   const rows = [];
   for (const c of clinics) {
     const month = localDate(now, c.timezone).slice(0, 7);
-    const usage = await monthlyUsage(tx, c.id, month);
     const first = `${month}-01`;
-    const [a] = await tx`select count(*)::int as n from appointments
-      where clinic_id = ${c.id} and status <> 'cancelled'
-        and starts_at >= (${first}::date::timestamp at time zone ${c.timezone})
-        and starts_at < ((${first}::date + interval '1 month') at time zone ${c.timezone})`;
+    // An admin cannot read messages or appointments, only these totals.
+    const counts = await tx<MessageCount[]>`select category, total, billable from admin_message_counts(${c.id}, ${first}::date)`;
+    const usage = await priceUsage(tx, c.id, month, counts);
+    const [a] = await tx`select admin_appointment_count(${c.id}, ${first}::date) as n`;
     rows.push({
       id: c.id as string, name: c.name as string, slug: c.slug as string, country: c.country as string,
       channelMode: c.channel_mode as string, active: c.active as boolean, tokenInvalid: c.wa_token_invalid as boolean,

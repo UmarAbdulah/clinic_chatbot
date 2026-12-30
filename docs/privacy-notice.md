@@ -17,6 +17,10 @@ list. We rely on your consent (you message us, or you agree at reception) [and o
 **Who else handles it.** WhatsApp (Meta) delivers the messages; Supabase stores the data in London; Vercel runs the software in
 London. Meta and these providers may process some data outside the UK under their contractual safeguards.
 
+**What FloeAI can see.** FloeAI's administration accounts set up clinics and see totals only (how many messages and
+appointments). They cannot open our patient records or conversations in the service. FloeAI's technical staff could
+reach the underlying database, and do so only where needed to run or repair the service, under a duty of confidentiality.
+
 **How long.** Chat messages are deleted after [365] days. Appointment records are kept for [period].
 
 **Stopping messages.** Reply **STOP** at any time. Reply **START** to turn them on again.

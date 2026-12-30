@@ -77,7 +77,7 @@ export function NewClinicForm() {
       >
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-[#0b1f33]">New clinic</h1>
-          <p className="text-sm text-muted-foreground">It starts in demo mode, so you can show the full flow before any Meta approval.</p>
+          <p className="text-sm text-muted-foreground">You can connect WhatsApp and go live once the clinic is created.</p>
         </div>
         <Field label="Clinic name" name="name" required />
         <Field label="Web address (used in the dashboard link)" name="slug" required placeholder="sunrise-clinic" />
@@ -95,7 +95,7 @@ export function NewClinicForm() {
         </motion.span>
         <p className="mt-3 text-2xl font-extrabold break-words">{preview.name || "Your new clinic"}</p>
         <p className="text-sm break-all text-teal-300">/c/{preview.slug || "web-address"}</p>
-        <p className="mx-auto mt-4 w-fit rounded-full bg-amber-300 px-3 py-1 text-xs font-extrabold text-[#0b1f33]">Starts in demo mode</p>
+        <p className="mx-auto mt-4 w-fit rounded-full bg-amber-300 px-3 py-1 text-xs font-extrabold text-[#0b1f33]">Starts offline</p>
       </aside>
     </div>
   );
@@ -142,10 +142,10 @@ export function ModeButton({ clinicId, live }: { clinicId: string; live: boolean
       className="h-12 px-6 text-base font-bold"
       disabled={busy}
       onClick={() =>
-        window.confirm(live ? "Switch back to demo mode? Patients will stop receiving messages." : "Go live? Real messages will be sent to patients.") &&
-        run(() => setChannelMode(clinicId, live ? "simulator" : "whatsapp"), live ? "Back in demo mode" : "Clinic is live")}
+        window.confirm(live ? "Take this clinic offline? Patients will stop receiving messages." : "Go live? Real messages will be sent to patients.") &&
+        run(() => setChannelMode(clinicId, live ? "simulator" : "whatsapp"), live ? "Clinic is offline" : "Clinic is live")}
     >
-      {live ? "Switch back to demo mode" : "Go live on WhatsApp"}
+      {live ? "Take offline" : "Go live on WhatsApp"}
     </Button>
   );
 }

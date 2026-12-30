@@ -12,7 +12,9 @@ Applies UK GDPR.
    Appointment data linked to a clinic can reveal health information and is treated as special category data. No medical
    records, diagnoses or prescriptions are to be entered.
 3. **Instructions.** FloeAI processes the data only to provide the service and on the Clinic's written instructions.
-4. **Confidentiality.** Only FloeAI staff who need access have it, under a duty of confidentiality.
+4. **Confidentiality.** FloeAI's administration accounts have no access to patient data: they see clinic set-up details
+   and totals only. Direct database access is limited to FloeAI staff who need it to run or repair the service, under a
+   duty of confidentiality, and on the Clinic's instruction where it involves the Clinic's patient data.
 5. **Security.** Encrypted connections; each clinic's data separated by database access rules; WhatsApp access tokens
    encrypted; access to patient records, exports, deletions and setting changes logged.
 6. **Sub-processors.** The Clinic authorises:

@@ -5,7 +5,7 @@ import { getClinicBySlug, type Clinic } from "./repo/clinics";
 import { createClient } from "./supabase/server";
 
 export type User = { id: string; email: string };
-export type Membership = { user: User; clinic: Clinic; isAdmin: boolean };
+export type Membership = { user: User; clinic: Clinic };
 
 /** The logged-in user, verified with the auth server. */
 export const getUser = cache(async (): Promise<User | null> => {
@@ -27,15 +27,16 @@ export async function isPlatformAdmin(userId: string): Promise<boolean> {
   });
 }
 
-/** The clinic, if this user belongs to it (or is a FloeAI admin); null if they have no access. Everyone at a clinic has the same access. */
+/**
+ * The clinic, if this user belongs to its team; null otherwise. Everyone at a clinic has the same access.
+ * FloeAI admins never count: the database's is_clinic_member refuses them.
+ */
 export async function findMembership(user: User, slug: string): Promise<Membership | null> {
   return asUser(user.id, async (tx) => {
-    const clinic = await getClinicBySlug(tx, slug); // RLS hides other clinics
+    const clinic = await getClinicBySlug(tx, slug);
     if (!clinic) return null;
-    const [m] = await tx`select 1 from clinic_members where clinic_id = ${clinic.id} and user_id = ${user.id}`;
-    const [a] = await tx`select is_platform_admin() as ok`;
-    if (!m && !a.ok) return null;
-    return { user, clinic, isAdmin: a.ok };
+    const [m] = await tx`select is_clinic_member(${clinic.id}) as ok`;
+    return m.ok ? { user, clinic } : null;
   });
 }
 
