@@ -39,3 +39,24 @@ export async function getDoctorAvailabilityInput(
     slotMinutes: d.slot_minutes,
   };
 }
+
+export type AvailabilityInput = Awaited<ReturnType<typeof getDoctorAvailabilityInput>>;
+
+/**
+ * The same thing for every doctor at a clinic, in four queries however many doctors there are.
+ * For screens only: booking still reads one doctor afresh.
+ */
+export async function clinicAvailability(tx: Tx, clinicId: string, now: Date): Promise<Map<string, AvailabilityInput>> {
+  const since = new Date(now.getTime() - 24 * 3600_000);
+  const doctors = await tx`select id, slot_minutes from doctors where clinic_id = ${clinicId}`;
+  const hours = await tx`select doctor_id, weekday, to_char(start_time, 'HH24:MI') as start, to_char(end_time, 'HH24:MI') as "end"
+    from doctor_hours where clinic_id = ${clinicId}`;
+  const off = await tx`select doctor_id, starts_at, ends_at from doctor_time_off where clinic_id = ${clinicId} and ends_at > ${since}`;
+  const booked = await tx`select doctor_id, starts_at from appointments
+    where clinic_id = ${clinicId} and status in ('booked', 'confirmed') and starts_at > ${since}`;
+  const all = new Map<string, AvailabilityInput>(doctors.map((d) => [d.id, { slotMinutes: d.slot_minutes, hours: [], timeOff: [], booked: [] }]));
+  for (const h of hours) all.get(h.doctor_id)?.hours.push({ weekday: h.weekday, start: h.start, end: h.end });
+  for (const o of off) all.get(o.doctor_id)?.timeOff.push({ start: o.starts_at, end: o.ends_at });
+  for (const b of booked) all.get(b.doctor_id)?.booked.push(b.starts_at);
+  return all;
+}

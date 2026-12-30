@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { asUser } from "./db";
-import { getClinicBySlug, type Clinic } from "./repo/clinics";
+import type { Clinic } from "./repo/clinics";
 import { createClient } from "./supabase/server";
 
 export type User = { id: string; email: string };
@@ -20,12 +20,11 @@ export async function requireUser(): Promise<User> {
   return user;
 }
 
-export async function isPlatformAdmin(userId: string): Promise<boolean> {
-  return asUser(userId, async (tx) => {
+export const isPlatformAdmin = cache(async (userId: string): Promise<boolean> =>
+  asUser(userId, async (tx) => {
     const [r] = await tx`select is_platform_admin() as ok`;
-    return r.ok;
-  });
-}
+    return r.ok as boolean;
+  }));
 
 /**
  * The clinic, if this user belongs to its team; null otherwise. Everyone at a clinic has the same access.
@@ -33,18 +32,21 @@ export async function isPlatformAdmin(userId: string): Promise<boolean> {
  */
 export async function findMembership(user: User, slug: string): Promise<Membership | null> {
   return asUser(user.id, async (tx) => {
-    const clinic = await getClinicBySlug(tx, slug);
-    if (!clinic) return null;
-    const [m] = await tx`select is_clinic_member(${clinic.id}) as ok`;
-    return m.ok ? { user, clinic } : null;
+    const [row] = await tx<(Clinic & { member: boolean })[]>`
+      select *, is_clinic_member(id) as member from clinics where slug = ${slug}`;
+    if (!row?.member) return null;
+    const clinic: Clinic & { member?: boolean } = { ...row };
+    delete clinic.member;
+    return { user, clinic };
   });
 }
 
-export async function requireClinicMember(slug: string): Promise<Membership> {
+// Cached for the length of one request: a layout and its page both ask.
+export const requireClinicMember = cache(async (slug: string): Promise<Membership> => {
   const membership = await findMembership(await requireUser(), slug);
   if (!membership) notFound();
   return membership;
-}
+});
 
 export async function requirePlatformAdmin(): Promise<User> {
   const user = await requireUser();

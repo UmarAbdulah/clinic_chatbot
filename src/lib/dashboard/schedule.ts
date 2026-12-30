@@ -1,7 +1,7 @@
 import type { Tx } from "../db";
 import type { Clinic } from "../repo/clinics";
-import { listActiveDoctors } from "../repo/doctors";
-import { freeSlotsFor } from "../booking";
+import { clinicAvailability, listActiveDoctors } from "../repo/doctors";
+import { freeTimes, type ClinicAvailability } from "./today";
 import { localDate } from "../time";
 
 export type ScheduleRow = {
@@ -29,14 +29,13 @@ export async function daySchedule(tx: Tx, clinic: Clinic, date: string): Promise
     order by a.starts_at, d.name`;
 }
 
-export async function todayStats(tx: Tx, clinic: Clinic, now: Date) {
+export async function todayStats(tx: Tx, clinic: Clinic, now: Date, loaded?: ClinicAvailability) {
   const today = localDate(now, clinic.timezone);
   const rows = await daySchedule(tx, clinic, today);
   const confirmed = rows.filter((r) => r.status === "confirmed" || r.status === "completed").length;
   let openSlots = 0;
-  for (const d of await listActiveDoctors(tx, clinic.id)) {
-    openSlots += (await freeSlotsFor(tx, clinic, { id: d.id }, today, now)).length;
-  }
+  const all = loaded ?? (await clinicAvailability(tx, clinic.id, now));
+  openSlots += freeTimes(all, clinic, await listActiveDoctors(tx, clinic.id), today, now).length;
   const [w] = await tx`select count(*)::int as n from waitlist_entries where clinic_id = ${clinic.id} and status = 'waiting'`;
   return {
     patients: new Set(rows.map((r) => r.patient_id)).size,

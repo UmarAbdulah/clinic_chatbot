@@ -2,10 +2,11 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { isPlatformAdmin, requireUser } from "@/lib/auth";
 import { asUser } from "@/lib/db";
+import { ShellSkeleton } from "@/components/skeletons";
 
 export default function Home() {
   return (
-    <Suspense fallback={<p className="p-8 text-muted-foreground">Loading…</p>}>
+    <Suspense fallback={<ShellSkeleton />}>
       <Route />
     </Suspense>
   );

@@ -3,10 +3,10 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { TodayBoard } from "@/components/today/board";
 import { requireClinicMember } from "@/lib/auth";
 import { todayStats } from "@/lib/dashboard/schedule";
-import { automationActivity, availability, dayAppointments, failedReminders, freeOn, hoursOn, minuteOfDay, waitingConversations } from "@/lib/dashboard/today";
+import { appointmentsOn, automationActivity, availability, failedReminders, freeTimes, hoursFrom, minuteOfDay, waitingConversations } from "@/lib/dashboard/today";
 import { firstName, followUps, greeting } from "@/lib/dashboard/today-view";
 import { asUser } from "@/lib/db";
-import { listActiveDoctors } from "@/lib/repo/doctors";
+import { clinicAvailability, listActiveDoctors } from "@/lib/repo/doctors";
 import { addDaysToDate, formatDay, localDate } from "@/lib/time";
 
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -21,17 +21,20 @@ export default async function TodayPage({ params, searchParams }: PageProps<"/c/
 
   const data = await asUser(user.id, async (tx) => {
     const active = await listActiveDoctors(tx, clinic.id);
+    const all = await clinicAvailability(tx, clinic.id, now);
+    const tomorrowDate = addDaysToDate(today, 1);
+    const byDay = await appointmentsOn(tx, clinic, [...new Set([today, date, tomorrowDate])]);
     return {
       doctors: active.map((d) => ({ id: d.id, name: d.name, slotMinutes: d.slot_minutes })),
-      hours: await hoursOn(tx, clinic, date),
-      stats: await todayStats(tx, clinic, now),
-      todays: await dayAppointments(tx, clinic, today),
-      appointments: await dayAppointments(tx, clinic, date),
-      free: await freeOn(tx, clinic, active, date, now),
-      tomorrow: await dayAppointments(tx, clinic, addDaysToDate(today, 1)),
+      hours: hoursFrom(all, date),
+      stats: await todayStats(tx, clinic, now, all),
+      todays: byDay.get(today)!,
+      appointments: byDay.get(date)!,
+      free: freeTimes(all, clinic, active, date, now),
+      tomorrow: byDay.get(tomorrowDate)!,
       failed: await failedReminders(tx, clinic, now),
       waiting: await waitingConversations(tx, clinic, now),
-      availability: await availability(tx, clinic, now),
+      availability: await availability(tx, clinic, now, all),
       activity: await automationActivity(tx, clinic, now),
     };
   });

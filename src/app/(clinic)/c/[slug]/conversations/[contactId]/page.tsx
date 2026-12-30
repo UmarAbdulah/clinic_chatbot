@@ -16,9 +16,8 @@ export default async function ThreadPage({ params }: PageProps<"/c/[slug]/conver
   const { slug, contactId } = await params;
   const { user, clinic } = await requireClinicMember(slug);
   if (!/^[0-9a-f-]{36}$/i.test(contactId)) notFound();
-  const data = await asUser(user.id, (tx) => thread(tx, clinic.id, contactId));
+  const [data, chats] = await Promise.all([asUser(user.id, (tx) => thread(tx, clinic.id, contactId)), loadChats(user.id, clinic.id)]);
   if (!data) notFound();
-  const chats = await loadChats(user.id, clinic.id);
   const { contact, messages } = data;
   const name: string = contact.name ?? "New contact";
   const window = replyWindow(contact.last_inbound_at, new Date());

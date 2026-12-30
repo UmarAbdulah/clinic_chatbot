@@ -3,10 +3,10 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { CalendarBoard } from "@/components/calendar/board";
 import { requireClinicMember } from "@/lib/auth";
 import { layoutDay } from "@/lib/dashboard/calendar-view";
-import { dayAppointments, freeOn, hoursOn, minuteOfDay } from "@/lib/dashboard/today";
+import { appointmentsOn, freeTimes, hoursFrom, minuteOfDay } from "@/lib/dashboard/today";
 import { dayRange } from "@/lib/dashboard/today-view";
 import { asUser } from "@/lib/db";
-import { listActiveDoctors } from "@/lib/repo/doctors";
+import { clinicAvailability, listActiveDoctors } from "@/lib/repo/doctors";
 import { addDaysToDate, localDate, weekdayOf } from "@/lib/time";
 
 const isDate = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -29,13 +29,11 @@ export default async function CalendarPage({ params, searchParams }: PageProps<"
     const all = active.map((d) => ({ id: d.id, name: d.name, slotMinutes: d.slot_minutes }));
     const filter = all.find((d) => d.id === q.doctor)?.id ?? "";
     const shown = all.filter((d) => !filter || d.id === filter);
-    const days = [];
-    for (const day of dates) {
-      const hours = await hoursOn(tx, clinic, day);
-      const appointments = await dayAppointments(tx, clinic, day);
-      const free = await freeOn(tx, clinic, active.filter((d) => !filter || d.id === filter), day, now);
-      days.push({ day, hours, appointments, free, shown });
-    }
+    // Load once, then work each day out here: a week must not cost seven times a day.
+    const availability = await clinicAvailability(tx, clinic.id, now);
+    const byDay = await appointmentsOn(tx, clinic, dates);
+    const doctors = active.filter((d) => !filter || d.id === filter);
+    const days = dates.map((day) => ({ day, hours: hoursFrom(availability, day), appointments: byDay.get(day)!, free: freeTimes(availability, clinic, doctors, day, now), shown }));
     return { all, filter, days };
   });
 

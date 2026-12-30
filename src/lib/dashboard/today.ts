@@ -1,10 +1,10 @@
 /** Read-only queries for the Today page. Run through asUser so row level security applies. */
 import { formatInTimeZone } from "date-fns-tz";
-import { freeSlotsFor } from "../booking";
 import type { Inbound } from "../bot/types";
 import type { Tx } from "../db";
 import type { Clinic } from "../repo/clinics";
-import { listActiveDoctors, type Doctor } from "../repo/doctors";
+import { clinicAvailability, listActiveDoctors, type AvailabilityInput, type Doctor } from "../repo/doctors";
+import { getFreeSlots } from "../slots";
 import { addDaysToDate, formatDay, formatSlotParts, localDate, weekdayOf } from "../time";
 import { doctorStatus, preview, type DoctorStatus } from "./today-view";
 
@@ -21,8 +21,13 @@ const time = (at: Date, tz: string) => formatSlotParts(at, tz).time;
 export const minuteOfDay = (at: Date, tz: string) => Number(formatInTimeZone(at, tz, "H")) * 60 + Number(formatInTimeZone(at, tz, "m"));
 
 export async function dayAppointments(tx: Tx, clinic: Clinic, date: string): Promise<Appointment[]> {
+  return (await appointmentsOn(tx, clinic, [date])).get(date)!;
+}
+
+/** Appointments on each of these local dates, from one query. */
+export async function appointmentsOn(tx: Tx, clinic: Clinic, dates: string[]): Promise<Map<string, Appointment[]>> {
   const rows = await tx`
-    select a.id, a.starts_at, a.ends_at, a.status, a.source, a.doctor_id, d.name as doctor, d.specialty, p.id as patient_id, p.name as patient,
+    select to_char(a.starts_at at time zone ${clinic.timezone}, 'YYYY-MM-DD') as day, a.id, a.starts_at, a.ends_at, a.status, a.source, a.doctor_id, d.name as doctor, d.specialty, p.id as patient_id, p.name as patient,
       case when c.phone like 'deleted:%' then '' else c.phone end as phone,
       (select r.status from reminders r where r.appointment_id = a.id order by (r.status = 'sent') desc, r.send_at limit 1) as reminder,
       case when a.status = 'cancelled' then (select count(*)::int from slot_offers o join slot_offer_recipients sr on sr.offer_id = o.id
@@ -31,14 +36,16 @@ export async function dayAppointments(tx: Tx, clinic: Clinic, date: string): Pro
     join doctors d on d.id = a.doctor_id
     join patients p on p.id = a.patient_id
     join contacts c on c.id = p.contact_id
-    where a.clinic_id = ${clinic.id} and (a.starts_at at time zone ${clinic.timezone})::date = ${date}::date
+    where a.clinic_id = ${clinic.id} and to_char(a.starts_at at time zone ${clinic.timezone}, 'YYYY-MM-DD') in ${tx(dates)}
     order by a.starts_at, d.name`;
-  return rows.map((r) => ({
+  const byDay = new Map<string, Appointment[]>(dates.map((d) => [d, []]));
+  for (const r of rows) byDay.get(r.day)!.push({
     id: r.id, at: r.starts_at.toISOString(), time: time(r.starts_at, clinic.timezone), status: r.status, source: r.source,
     doctorId: r.doctor_id, doctor: r.doctor, specialty: r.specialty, patientId: r.patient_id, patient: r.patient, phone: r.phone, reminder: r.reminder, offered: r.offered,
     from: minuteOfDay(r.starts_at, clinic.timezone),
     to: minuteOfDay(r.starts_at, clinic.timezone) + Math.round((r.ends_at.getTime() - r.starts_at.getTime()) / 60_000),
-  }));
+  });
+  return byDay;
 }
 
 export type FailedReminder = { id: string; patient: string; phone: string; when: string };
@@ -60,14 +67,27 @@ export async function failedReminders(tx: Tx, clinic: Clinic, now: Date): Promis
   });
 }
 
+export type ClinicAvailability = Map<string, AvailabilityInput>;
+
+/** Free times on a date for these doctors, worked out without asking the database again. */
+export function freeTimes(all: ClinicAvailability, clinic: Clinic, doctors: Doctor[], date: string, now: Date): FreeTime[] {
+  return doctors.flatMap((d) => {
+    const input = all.get(d.id);
+    if (!input) return [];
+    return getFreeSlots({ ...input, date, tz: clinic.timezone, now, horizonDays: clinic.booking_horizon_days })
+      .map((at) => ({ doctorId: d.id, at: at.toISOString(), time: time(at, clinic.timezone), from: minuteOfDay(at, clinic.timezone) }));
+  });
+}
+
 export async function freeOn(tx: Tx, clinic: Clinic, doctors: Doctor[], date: string, now: Date): Promise<FreeTime[]> {
-  const free: FreeTime[] = [];
-  for (const d of doctors) {
-    for (const s of await freeSlotsFor(tx, clinic, { id: d.id }, date, now)) {
-      free.push({ doctorId: d.id, at: s.at.toISOString(), time: time(s.at, clinic.timezone), from: minuteOfDay(s.at, clinic.timezone) });
-    }
-  }
-  return free;
+  return freeTimes(await clinicAvailability(tx, clinic.id, now), clinic, doctors, date, now);
+}
+
+/** Every doctor's working hours on that weekday, in minutes of the day. */
+export function hoursFrom(all: ClinicAvailability, date: string) {
+  const weekday = weekdayOf(date);
+  const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+  return [...all].flatMap(([doctorId, i]) => i.hours.filter((h) => h.weekday === weekday).map((h) => ({ doctorId, from: minutes(h.start), to: minutes(h.end) })));
 }
 
 export type Availability = {
@@ -75,7 +95,8 @@ export type Availability = {
   next: { at: string; date: string; label: string } | null;
 };
 
-export async function availability(tx: Tx, clinic: Clinic, now: Date): Promise<Availability[]> {
+export async function availability(tx: Tx, clinic: Clinic, now: Date, loaded?: ClinicAvailability): Promise<Availability[]> {
+  const all = loaded ?? (await clinicAvailability(tx, clinic.id, now));
   const today = localDate(now, clinic.timezone);
   const clock = formatInTimeZone(now, clinic.timezone, "HH:mm");
   const hours = await tx<{ doctor_id: string; start: string; end: string }[]>`
@@ -90,11 +111,11 @@ export async function availability(tx: Tx, clinic: Clinic, now: Date): Promise<A
     let freeToday = 0;
     for (let i = 0; i <= clinic.booking_horizon_days && !next; i++) {
       const date = addDaysToDate(today, i);
-      const slots = await freeSlotsFor(tx, clinic, { id: d.id }, date, now);
+      const slots = freeTimes(all, clinic, [d], date, now);
       if (i === 0) freeToday = slots.length;
       if (slots.length) {
-        const parts = formatSlotParts(slots[0].at, clinic.timezone);
-        next = { at: slots[0].at.toISOString(), date, label: i === 0 ? `${parts.time} today` : `${parts.day}, ${parts.time}` };
+        const parts = formatSlotParts(new Date(slots[0].at), clinic.timezone);
+        next = { at: slots[0].at, date, label: i === 0 ? `${parts.time} today` : `${parts.day}, ${parts.time}` };
       }
     }
     const status = doctorStatus({ hours: mine, timeOffNow: off.some((o) => o.doctor_id === d.id), clock, freeToday });

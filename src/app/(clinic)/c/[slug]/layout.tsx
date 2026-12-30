@@ -3,11 +3,11 @@ import { AppShell } from "@/components/shell/app-shell";
 import { requireClinicMember } from "@/lib/auth";
 import { needsReplyCount } from "@/lib/dashboard/conversations";
 import { asUser } from "@/lib/db";
-import Loading from "./loading";
+import { ShellSkeleton } from "@/components/skeletons";
 
 export default function ClinicLayout({ children, params }: LayoutProps<"/c/[slug]">) {
   return (
-    <Suspense fallback={<div className="flex-1 bg-muted"><Loading /></div>}>
+    <Suspense fallback={<ShellSkeleton />}>
       <Shell params={params}>{children}</Shell>
     </Suspense>
   );
